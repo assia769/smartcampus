@@ -1,11 +1,14 @@
 package ma.ensak.smartcampus.dto;
 
 import jakarta.validation.constraints.*;
+import ma.ensak.smartcampus.dto.SalleDtos.SalleResponse;
 import ma.ensak.smartcampus.entity.Reservation;
+import ma.ensak.smartcampus.enums.EtatSalle;
 import ma.ensak.smartcampus.enums.StatutReservation;
 import ma.ensak.smartcampus.enums.TypeSalle;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 public class ReservationDtos {
 
@@ -34,4 +37,33 @@ public class ReservationDtos {
                     r.getUtilisateur().getEmail(), r.getDateCreation(), conflit);
         }
     }
+
+    // ---------- S5-B2 : alternatives, calendrier de la semaine, historique d'une salle ----------
+
+    /** Une salle libre proposée à la place de la salle demandée. */
+    public record AlternativeResponse(SalleResponse salle, boolean memeBatiment, int placesEnPlus) {}
+
+    /** Résultat de la recherche d'alternatives sur un créneau choisi. */
+    public record AlternativesResponse(boolean salleOccupee, int capaciteDemandee,
+                                       List<AlternativeResponse> alternatives) {}
+
+    /**
+     * Créneau occupé, visible par tous. Le nom du demandeur n'est renseigné que pour
+     * l'administrateur et pour le titulaire de la réservation.
+     */
+    public record CreneauSalleResponse(Long salleId, String salleNom, String batiment,
+                                       LocalDateTime dateDebut, LocalDateTime dateFin,
+                                       boolean mienne, String demandeur) {}
+
+    public record ReservationSalleItem(Long id, LocalDateTime dateDebut, LocalDateTime dateFin,
+                                       StatutReservation statut, String motif, String demandeur,
+                                       boolean mienne) {}
+
+    public record HistoriqueSalleResponse(Long salleId, String salleNom, String batiment, EtatSalle etat,
+                                          List<ReservationSalleItem> aVenir,
+                                          List<ReservationSalleItem> passees) {}
+
+    /** Agenda d'une salle sur une semaine : infos de la salle + ses réservations (confirmées et en attente). */
+    public record AgendaSalleResponse(Long salleId, String salleNom, String batiment, EtatSalle etat,
+                                      List<ReservationSalleItem> reservations) {}
 }

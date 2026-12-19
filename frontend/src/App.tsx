@@ -9,6 +9,7 @@ import ReserverPage from './pages/ReserverPage'
 import MesReservationsPage from './pages/MesReservationsPage'
 import DemandesAmphiPage from './pages/DemandesAmphiPage'
 import UsersPage from './pages/UsersPage'
+import AlternativesPage from './components/AlternativesPage'
 import { getAuth } from './lib/auth'
 
 function Protected({ children, roles }: { children: ReactNode; roles?: string[] }) {
@@ -32,11 +33,16 @@ export default function App() {
         <Route path="/reserver" element={
           <Protected roles={['ETUDIANT', 'ENSEIGNANT', 'ADMIN']}><ReserverPage /></Protected>
         } />
+        {/* S5-B2 : choix de l'heure, salles alternatives, calendrier de la semaine */}
+        <Route path="/planning" element={
+          <Protected roles={['ETUDIANT', 'ENSEIGNANT', 'ADMIN']}><AlternativesPage /></Protected>
+        } />
         <Route path="/reservations" element={
           <Protected roles={['ETUDIANT', 'ENSEIGNANT', 'ADMIN']}><MesReservationsPage /></Protected>
         } />
         <Route path="/demandes" element={
           <Protected roles={['ADMIN']}><DemandesAmphiPage /></Protected>
+        } />
         <Route path="/admin/users" element={
           <Protected roles={['ADMIN']}><UsersPage /></Protected>
         } />

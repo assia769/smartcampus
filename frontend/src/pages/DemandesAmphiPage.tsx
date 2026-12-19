@@ -1,161 +1,148 @@
-import { useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
-import { AlertTriangle } from 'lucide-react'
-import Navbar from '../components/Navbar'
-import { reservationsApi, fmt, fmtHeure, type Reservation } from '../lib/reservations'
-import { Overlay, ErrorBox, Label, inputCls, btnGhost, btnDanger } from '../components/ui'
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  getDemandesEnAttente, heure, refuserDemande, validerDemande, type ReservationResp,
+} from "../api/planning";
+import { expliquer, type Explication } from "../api/erreurs";
+import PopupMessage from "../components/PopupMessage";
+
+type Popup = Explication & { type: "erreur" | "info" | "succes" };
+
+const jourLong = (iso: string) =>
+  new Date(iso).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 
 export default function DemandesAmphiPage() {
-  const [items, setItems] = useState<Reservation[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [success, setSuccess] = useState('')
-  const [refus, setRefus] = useState<Reservation | null>(null)
-  const [busyId, setBusyId] = useState<number | null>(null)
+  const [demandes, setDemandes] = useState<ReservationResp[] | null>(null);
+  const [popup, setPopup] = useState<Popup | null>(null);
+  const [aRefuser, setARefuser] = useState<ReservationResp | null>(null);
+  const [motif, setMotif] = useState("");
+  const [enCours, setEnCours] = useState<number | null>(null);
 
-  async function charger() {
-    setLoading(true)
+  const charger = useCallback(async () => {
     try {
-      setItems(await reservationsApi.enAttente())
+      setDemandes(await getDemandesEnAttente());
     } catch (e) {
-      setError((e as Error).message)
+      setDemandes([]);
+      setPopup({ type: "erreur", ...expliquer(e) });
+    }
+  }, []);
+
+  useEffect(() => { void charger(); }, [charger]);
+
+  async function valider(d: ReservationResp) {
+    setEnCours(d.id);
+    try {
+      await validerDemande(d.id);
+      setPopup({
+        type: "succes", titre: "Demande validée",
+        message: `${d.salleNom}, ${jourLong(d.dateDebut)}, de ${heure(d.dateDebut)} à ${heure(d.dateFin)}, pour ${d.demandeurNom}.`,
+        conseil: "La réservation est confirmée : le créneau est maintenant bloqué pour les autres utilisateurs.",
+      });
+    } catch (e) {
+      setPopup({ type: "erreur", ...expliquer(e) });
     } finally {
-      setLoading(false)
+      setEnCours(null);
+      await charger();
     }
   }
-  useEffect(() => { charger() }, [])
 
-  function message(m: string) {
-    setSuccess(m)
-    setTimeout(() => setSuccess(''), 4000)
-  }
-
-  async function valider(r: Reservation) {
-    setBusyId(r.id)
+  async function confirmerRefus() {
+    if (!aRefuser || !motif.trim()) return;
+    const d = aRefuser;
+    setEnCours(d.id);
     try {
-      await reservationsApi.valider(r.id)
-      setError('')
-      message(`Demande de ${r.demandeurNom} acceptée`)
+      await refuserDemande(d.id, motif.trim());
+      setARefuser(null); setMotif("");
+      setPopup({
+        type: "info", titre: "Demande refusée",
+        message: `La demande de ${d.demandeurNom} pour ${d.salleNom} a été refusée.`,
+        conseil: "Le motif saisi sera visible par le demandeur dans « Mes réservations ».",
+      });
     } catch (e) {
-      setError((e as Error).message)
+      setARefuser(null);
+      setPopup({ type: "erreur", ...expliquer(e) });
     } finally {
-      setBusyId(null)
-      charger()
+      setEnCours(null);
+      await charger();
     }
   }
 
   return (
-    <div className="min-h-screen bg-ivory">
-      <Navbar />
-      <div className="p-6 md:p-10">
-        <div className="mx-auto max-w-6xl">
-          <h1 className="font-display text-3xl font-bold text-bordeaux-900">Demandes d'amphithéâtre</h1>
-          <div className="mt-2 h-0.5 w-16 bg-gold" />
-          <p className="mt-3 text-sm text-slate-600">Validez ou refusez les demandes en attente.</p>
-
-          {success && (
-            <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">{success}</div>
-          )}
-          {error && (
-            <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>
-          )}
-
-          <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-bordeaux-900 text-ivory">
-                <tr>
-                  <th className="px-5 py-3 font-semibold">Demandeur</th>
-                  <th className="px-5 py-3 font-semibold">Amphithéâtre</th>
-                  <th className="px-5 py-3 font-semibold">Date</th>
-                  <th className="px-5 py-3 font-semibold">Motif</th>
-                  <th className="px-5 py-3 text-right font-semibold">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {loading && (
-                  <tr><td colSpan={5} className="px-5 py-8 text-center text-slate-500">Chargement…</td></tr>
-                )}
-                {!loading && items.length === 0 && (
-                  <tr><td colSpan={5} className="px-5 py-8 text-center text-slate-500">Aucune demande en attente.</td></tr>
-                )}
-                {items.map((r) => (
-                  <tr key={r.id} className="border-t border-slate-100 hover:bg-ivory/60">
-                    <td className="px-5 py-3">
-                      <p className="font-medium text-slate-800">{r.demandeurNom}</p>
-                      <p className="text-xs text-slate-500">{r.demandeurEmail}</p>
-                    </td>
-                    <td className="px-5 py-3">{r.salleNom}</td>
-                    <td className="px-5 py-3 text-slate-700">
-                      {fmt(r.dateDebut)} → {fmtHeure(r.dateFin)}
-                      {r.conflit && (
-                        <p className="mt-1 flex items-center gap-1 text-xs font-medium text-amber-700">
-                          <AlertTriangle size={13} /> Conflit avec une réservation confirmée
-                        </p>
-                      )}
-                    </td>
-                    <td className="px-5 py-3 text-slate-600">{r.motif ?? '—'}</td>
-                    <td className="px-5 py-3">
-                      <div className="flex justify-end gap-2">
-                        <button onClick={() => valider(r)} disabled={busyId === r.id || r.conflit}
-                          className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50">
-                          Valider
-                        </button>
-                        <button onClick={() => setRefus(r)}
-                          className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-red-400 hover:text-red-600">
-                          Refuser
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+    <div className="mx-auto max-w-4xl p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 className="text-lg font-semibold text-[#0F2A5C]">Demandes à valider</h1>
+          <p className="text-sm text-slate-500">Amphithéâtres demandés par les enseignants et les étudiants, à accepter ou refuser.</p>
         </div>
+        <Link to="/dashboard" className="text-sm text-teal-700 hover:underline">Retour au tableau de bord</Link>
       </div>
 
-      {refus && (
-        <RefusForm item={refus} onClose={() => setRefus(null)}
-          onDone={() => { setRefus(null); message('Demande refusée'); charger() }} />
-      )}
-    </div>
-  )
-}
-
-function RefusForm({ item, onClose, onDone }: { item: Reservation; onClose: () => void; onDone: () => void }) {
-  const [motif, setMotif] = useState('')
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    if (!motif.trim()) return setError('Le motif du refus est obligatoire')
-    setBusy(true)
-    try {
-      await reservationsApi.refuser(item.id, motif)
-      onDone()
-    } catch (err) {
-      setError((err as Error).message)
-      setBusy(false)
-    }
-  }
-
-  return (
-    <Overlay title="Refuser la demande" onClose={onClose}>
-      <form onSubmit={submit} className="space-y-4">
-        <p className="text-sm text-slate-600">
-          Demande de <b>{item.demandeurNom}</b> pour <b>{item.salleNom}</b>, {fmt(item.dateDebut)}.
+      {demandes === null && <p className="mt-6 text-sm text-slate-500">Chargement…</p>}
+      {demandes?.length === 0 && (
+        <p className="mt-6 rounded-lg border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
+          Aucune demande en attente. Tout est à jour.
         </p>
-        <div>
-          <Label>Motif du refus</Label>
-          <textarea rows={3} className={inputCls} value={motif} onChange={(e) => setMotif(e.target.value)} />
+      )}
+
+      <ul className="mt-4 space-y-3">
+        {demandes?.map((d) => (
+          <li key={d.id} className="rounded-lg border border-slate-200 bg-white p-4">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p className="font-medium text-[#0F2A5C]">{d.salleNom} <span className="text-sm font-normal text-slate-500">· bâtiment {d.batiment}</span></p>
+                <p className="text-sm text-slate-700">{jourLong(d.dateDebut)}, de {heure(d.dateDebut)} à {heure(d.dateFin)}</p>
+              </div>
+              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">En attente</span>
+            </div>
+
+            <p className="mt-2 text-sm text-slate-600">Demandeur : <b>{d.demandeurNom}</b> ({d.demandeurEmail})</p>
+            <p className="text-sm text-slate-600">Motif : {d.motif ?? <i>non renseigné</i>}</p>
+
+            {d.conflit && (
+              <p className="mt-2 rounded bg-red-50 px-3 py-2 text-sm text-red-700">
+                Conflit : une réservation confirmée occupe déjà ce créneau. Vous ne pourrez pas valider cette demande.
+              </p>
+            )}
+
+            <div className="mt-3 flex gap-2">
+              <button onClick={() => valider(d)} disabled={enCours === d.id || d.conflit}
+                className="rounded bg-teal-600 px-3 py-1.5 text-sm text-white hover:bg-teal-700 disabled:opacity-50">
+                Valider
+              </button>
+              <button onClick={() => { setARefuser(d); setMotif(""); }} disabled={enCours === d.id}
+                className="rounded border border-red-300 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50 disabled:opacity-50">
+                Refuser
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      {aRefuser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" onClick={() => setARefuser(null)}>
+          <div role="dialog" aria-modal="true" className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
+            <h2 className="text-lg font-semibold text-slate-900">Refuser la demande</h2>
+            <p className="mt-1 text-sm text-slate-600">
+              {aRefuser.salleNom}, {jourLong(aRefuser.dateDebut)}, {heure(aRefuser.dateDebut)} à {heure(aRefuser.dateFin)} — {aRefuser.demandeurNom}
+            </p>
+            <label className="mt-4 block text-sm">Motif du refus (obligatoire)
+              <textarea autoFocus value={motif} maxLength={500} rows={4} onChange={(e) => setMotif(e.target.value)}
+                className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5 text-sm"
+                placeholder="Ex. : l'amphithéâtre est réservé pour un examen ce jour-là." />
+            </label>
+            <p className="text-right text-xs text-slate-400">{motif.length}/500</p>
+            <div className="mt-3 flex justify-end gap-2">
+              <button onClick={() => setARefuser(null)} className="rounded px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100">Annuler</button>
+              <button onClick={confirmerRefus} disabled={!motif.trim() || enCours === aRefuser.id}
+                className="rounded bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700 disabled:opacity-50">
+                Confirmer le refus
+              </button>
+            </div>
+          </div>
         </div>
-        <ErrorBox message={error} />
-        <div className="flex justify-end gap-3 pt-2">
-          <button type="button" onClick={onClose} className={btnGhost}>Annuler</button>
-          <button type="submit" disabled={busy} className={btnDanger}>Refuser</button>
-        </div>
-      </form>
-    </Overlay>
-  )
+      )}
+
+      {popup && <PopupMessage {...popup} onClose={() => setPopup(null)} />}
+    </div>
+  );
 }
