@@ -8,14 +8,18 @@ import ma.ensak.smartcampus.enums.Role;
 import ma.ensak.smartcampus.enums.StatutReservation;
 import ma.ensak.smartcampus.enums.TypeSalle;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.temporal.TemporalAdjusters;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
@@ -28,6 +32,8 @@ public class ServiceReservation {
     private static final LocalTime OUVERTURE = LocalTime.of(8, 0);
     private static final LocalTime FERMETURE = LocalTime.of(20, 0);
     private static final int DUREE_MIN = 30;
+    private static final int MAX_ALTERNATIVES = 6;
+    private static final int MAX_HISTORIQUE = 30;
 
     private final ReservationRepository reservations;
     private final SalleRepository salles;
@@ -131,6 +137,102 @@ public class ServiceReservation {
                 .map(r -> new CreneauResponse(r.getDateDebut(), r.getDateFin())).toList();
     }
 
+    // ---------- S5-B2 : alternatives au même créneau ----------
+
+    /**
+     * Propose des salles libres sur TOUT le créneau [debut, debut + durée[.
+     * - exclut les salles hors service et la salle demandée ;
+     * - capacité >= capaciteMin (par défaut : celle de la salle demandée) ;
+     * - tous les équipements demandés doivent être présents ET non défectueux ;
+     * - type : celui demandé, sinon celui de la salle demandée.
+     * Tri : même bâtiment d'abord, puis la capacité la plus proche du besoin.
+     */
+    @Transactional(readOnly = true)
+    public AlternativesResponse alternatives(Long salleId, LocalDateTime debut, int dureeMinutes,
+                                             Integer capaciteMin, TypeSalle type, List<String> equipements) {
+        validerCreneau(debut, dureeMinutes);
+        LocalDateTime fin = debut.plusMinutes(dureeMinutes);
+
+        Salle cible = null;
+        if (salleId != null) {
+            cible = salles.findById(salleId).orElseThrow(() ->
+                    new ResponseStatusException(HttpStatus.NOT_FOUND, "Salle introuvable"));
+        }
+        boolean occupee = cible != null
+                && reservations.compterChevauchements(cible.getId(), StatutReservation.CONFIRMEE, debut, fin) > 0;
+
+        int capacite = capaciteMin != null ? capaciteMin : (cible != null ? cible.getCapacite() : 1);
+        TypeSalle typeVoulu = type != null ? type : (cible != null ? cible.getType() : null);
+        Set<String> requis = normaliser(equipements);
+        final Salle ref = cible;
+
+        List<AlternativeResponse> liste = libres(debut, dureeMinutes, typeVoulu, capacite).stream()
+                .filter(s -> ref == null || !s.getId().equals(ref.getId()))
+                .filter(s -> equipementsFonctionnels(s).containsAll(requis))
+                .map(s -> new AlternativeResponse(SalleResponse.from(s),
+                        ref != null && s.getBatiment().equalsIgnoreCase(ref.getBatiment()),
+                        s.getCapacite() - capacite))
+                .sorted(Comparator.comparing(AlternativeResponse::memeBatiment).reversed()
+                        .thenComparingInt(AlternativeResponse::placesEnPlus)
+                        .thenComparing(a -> a.salle().nom()))
+                .limit(MAX_ALTERNATIVES)
+                .toList();
+        return new AlternativesResponse(occupee, capacite, liste);
+    }
+
+    // ---------- S5-B2 : calendrier de la semaine (toutes les salles) ----------
+
+    /** Réservations confirmées de toutes les salles sur la semaine (lundi à dimanche) contenant la date. */
+    @Transactional(readOnly = true)
+    public List<CreneauSalleResponse> calendrierSemaine(String email, LocalDate date) {
+        User courant = utilisateur(email);
+        LocalDateTime debut = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).atStartOfDay();
+        return reservations.creneauxPeriode(StatutReservation.CONFIRMEE, debut, debut.plusDays(7)).stream()
+                .map(r -> new CreneauSalleResponse(
+                        r.getSalle().getId(), r.getSalle().getNom(), r.getSalle().getBatiment(),
+                        r.getDateDebut(), r.getDateFin(),
+                        estMienne(courant, r),
+                        voitDetails(courant, r) ? r.getUtilisateur().getNom() : null))
+                .toList();
+    }
+
+    // ---------- S5-B2 : historique et prochaines réservations d'une salle ----------
+
+    @Transactional(readOnly = true)
+    public HistoriqueSalleResponse historique(String email, Long salleId) {
+        User courant = utilisateur(email);
+        Salle s = salles.findById(salleId).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Salle introuvable"));
+        LocalDateTime maintenant = LocalDateTime.now();
+        List<StatutReservation> statuts = List.of(StatutReservation.CONFIRMEE, StatutReservation.EN_ATTENTE);
+
+        List<ReservationSalleItem> aVenir = reservations.aVenirSalle(salleId, statuts, maintenant).stream()
+                .map(r -> item(courant, r)).toList();
+        List<ReservationSalleItem> passees = reservations
+                .passeesSalle(salleId, statuts, maintenant, PageRequest.of(0, MAX_HISTORIQUE)).stream()
+                .map(r -> item(courant, r)).toList();
+        return new HistoriqueSalleResponse(s.getId(), s.getNom(), s.getBatiment(), s.getEtat(), aVenir, passees);
+    }
+
+    // ---------- Agenda hebdomadaire d'une salle ----------
+
+    /**
+     * Agenda d'une salle sur la semaine (lundi à dimanche) contenant la date.
+     * Les demandes EN_ATTENTE sont incluses pour information mais ne bloquent pas le créneau.
+     */
+    @Transactional(readOnly = true)
+    public AgendaSalleResponse agendaSalle(String email, Long salleId, LocalDate date) {
+        User courant = utilisateur(email);
+        Salle s = salles.findById(salleId).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Salle introuvable"));
+        LocalDateTime debut = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).atStartOfDay();
+        List<ReservationSalleItem> items = reservations
+                .agendaSalle(salleId, List.of(StatutReservation.CONFIRMEE, StatutReservation.EN_ATTENTE),
+                        debut, debut.plusDays(7))
+                .stream().map(r -> item(courant, r)).toList();
+        return new AgendaSalleResponse(s.getId(), s.getNom(), s.getBatiment(), s.getEtat(), items);
+    }
+
     // ---------- Annuler ----------
 
     @Transactional
@@ -204,6 +306,39 @@ public class ServiceReservation {
                 .filter(s -> type == null || s.getType() == type)
                 .filter(s -> capaciteMin == null || s.getCapacite() >= capaciteMin)
                 .toList();
+    }
+
+    /** Noms (en minuscules) des équipements de la salle qui ne sont pas défectueux. */
+    private static Set<String> equipementsFonctionnels(Salle s) {
+        return s.getEquipements().stream()
+                .filter(e -> !"DEFECTUEUX".equalsIgnoreCase(e.getEtat()))
+                .map(e -> e.getNom().trim().toLowerCase())
+                .collect(Collectors.toSet());
+    }
+
+    private static Set<String> normaliser(List<String> noms) {
+        if (noms == null) return Collections.emptySet();
+        return noms.stream()
+                .filter(n -> n != null && !n.isBlank())
+                .map(n -> n.trim().toLowerCase())
+                .collect(Collectors.toSet());
+    }
+
+    private static boolean estMienne(User courant, Reservation r) {
+        return r.getUtilisateur().getId().equals(courant.getId());
+    }
+
+    /** Seuls l'administrateur et le titulaire voient le nom du demandeur et le motif. */
+    private static boolean voitDetails(User courant, Reservation r) {
+        return courant.getRole() == Role.ADMIN || estMienne(courant, r);
+    }
+
+    private static ReservationSalleItem item(User courant, Reservation r) {
+        boolean details = voitDetails(courant, r);
+        return new ReservationSalleItem(r.getId(), r.getDateDebut(), r.getDateFin(), r.getStatut(),
+                details ? r.getMotif() : null,
+                details ? r.getUtilisateur().getNom() : null,
+                estMienne(courant, r));
     }
 
     private void validerCreneau(LocalDateTime debut, int dureeMinutes) {
