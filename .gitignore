@@ -35,3 +35,13 @@ build/
 .env
 node_modules/
 *.jar
+
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+tfplan*
+*.tfplan
+*.tfvars
+*.tfvars.json
+crash.log
