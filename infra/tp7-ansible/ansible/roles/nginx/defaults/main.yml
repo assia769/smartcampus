@@ -1,0 +1,6 @@
+---
+# Valeurs par défaut du rôle (priorité la plus basse)
+# group_vars/web/vars.yml les remplace, d'où app_name = smartcampus au final
+app_name: site
+message_accueil: Bienvenue
+entete_serveur: false
