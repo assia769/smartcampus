@@ -1,6 +1,10 @@
 ---
+# Playbook principal : il ne fait qu'appeler le rôle nginx
 - name: Configurer les serveurs web SmartCampus
+  # Cible : le groupe [web] de l'inventaire (web1 et web2)
   hosts: web
+  # Exécuter les tâches avec sudo (root) sur les serveurs
   become: true
+  # Liste des rôles à appliquer, ici un seul
   roles:
     - nginx

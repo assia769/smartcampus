@@ -1,33 +1,48 @@
 ---
+# Tâches du rôle nginx, exécutées dans l'ordre sur chaque serveur
+
+# Installe le paquet nginx avec apt
 - name: Installer Nginx
   ansible.builtin.apt:
     name: nginx
+    # present : installer s'il est absent, ne rien faire sinon (idempotence)
     state: present
+    # apt update d'abord (les listes sont vides sur un serveur vierge)
     update_cache: true
 
+# S'assure que le service tourne
 - name: Démarrer Nginx
   ansible.builtin.service:
     name: nginx
     state: started
 
+# Crée le dossier qui contiendra la page du site
 - name: Créer le dossier du site
   ansible.builtin.file:
     path: "/var/www/{{ app_name }}"
+    # directory : créer un dossier
     state: directory
+    # Droits : lecture/exécution pour tous, écriture pour le propriétaire
     mode: "0755"
 
+# Remplit le modèle index.html.j2 et dépose le résultat sur le serveur
 - name: Déployer la page d'accueil
   ansible.builtin.template:
+    # Modèle cherché dans roles/nginx/templates/
     src: index.html.j2
     dest: "/var/www/{{ app_name }}/index.html"
     mode: "0644"
 
+# Supprime le site Nginx livré par défaut, qui écoute aussi le port 80
 - name: Désactiver le site par défaut
   ansible.builtin.file:
     path: /etc/nginx/sites-enabled/default
+    # absent : supprimer le fichier
     state: absent
+  # Prévient le handler : recharger Nginx si le fichier a été supprimé
   notify: Recharger Nginx
 
+# Dépose la configuration Nginx de SmartCampus
 - name: Déployer la configuration du site
   ansible.builtin.template:
     src: smartcampus.conf.j2
@@ -35,15 +50,20 @@
     mode: "0644"
   notify: Recharger Nginx
 
+# Dossier de configuration de l'application, interdit aux autres utilisateurs
 - name: Créer le dossier de configuration de l'application
   ansible.builtin.file:
     path: /etc/smartcampus
     state: directory
+    # 0750 : accès refusé aux utilisateurs "autres"
     mode: "0750"
 
+# Dépose le fichier contenant le mot de passe de la base de données
 - name: Déployer le fichier de secrets de l'application
   ansible.builtin.template:
     src: app.env.j2
     dest: /etc/smartcampus/app.env
+    # 0600 : lisible uniquement par root
     mode: "0600"
+  # Cache le contenu dans la sortie d'Ansible et les journaux
   no_log: true
