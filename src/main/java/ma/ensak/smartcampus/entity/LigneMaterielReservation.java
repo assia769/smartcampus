@@ -21,6 +21,11 @@ public class LigneMaterielReservation {
 
     protected LigneMaterielReservation() { }
 
+    public LigneMaterielReservation(Materiel materiel, int quantite) {
+        this.materiel = materiel;
+        this.quantite = quantite;
+    }
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public Integer getQuantite() { return quantite; }

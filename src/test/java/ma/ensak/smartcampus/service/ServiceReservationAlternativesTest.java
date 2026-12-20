@@ -3,6 +3,7 @@ package ma.ensak.smartcampus.service;
 import ma.ensak.smartcampus.dto.ReservationDtos.AlternativeResponse;
 import ma.ensak.smartcampus.dto.ReservationDtos.AlternativesResponse;
 import ma.ensak.smartcampus.entity.EquipementSalle;
+import ma.ensak.smartcampus.entity.MaterielRepository;
 import ma.ensak.smartcampus.entity.ReservationRepository;
 import ma.ensak.smartcampus.entity.Salle;
 import ma.ensak.smartcampus.entity.SalleRepository;
@@ -37,6 +38,8 @@ class ServiceReservationAlternativesTest {
     @Mock ReservationRepository reservations;
     @Mock SalleRepository salles;
     @Mock UserRepository users;
+    @Mock MaterielRepository materiels;          // S5-C3
+    @Mock ServiceNotification notifications;     // S5-A2
 
     ServiceReservation service;
     LocalDateTime debut;
@@ -44,7 +47,7 @@ class ServiceReservationAlternativesTest {
 
     @BeforeEach
     void init() {
-        service = new ServiceReservation(reservations, salles, users, 240);
+        service = new ServiceReservation(reservations, salles, users, materiels, notifications, 240);
         debut = LocalDateTime.now().plusDays(1).withHour(10).withMinute(0).withSecond(0).withNano(0);
         fin = debut.plusHours(2);
         when(reservations.sallesOccupees(any(), any(), any())).thenReturn(List.of());
@@ -108,6 +111,7 @@ class ServiceReservationAlternativesTest {
 
         // capacité non précisée : on reprend celle de la salle demandée (30)
         assertEquals(List.of(3L), ids(service.alternatives(1L, debut, 120, null, null, null)));
+
         // capacité précisée : 8 places suffisent, la petite salle devient acceptable
         AlternativesResponse r = service.alternatives(1L, debut, 120, 8, null, null);
         assertTrue(ids(r).containsAll(List.of(2L, 3L)));
@@ -156,6 +160,7 @@ class ServiceReservationAlternativesTest {
     void creneauDansLePasseEstRefuse() {
         catalogue(salle(1, "A101", "A", 30, EtatSalle.DISPONIBLE));
         LocalDateTime passe = LocalDateTime.now().minusHours(1);
+
         assertThrows(org.springframework.web.server.ResponseStatusException.class,
                 () -> service.alternatives(1L, passe, 60, null, null, null));
     }

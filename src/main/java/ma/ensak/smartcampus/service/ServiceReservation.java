@@ -23,7 +23,9 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 @Service
@@ -34,23 +36,34 @@ public class ServiceReservation {
     private static final int DUREE_MIN = 30;
     private static final int MAX_ALTERNATIVES = 6;
     private static final int MAX_HISTORIQUE = 30;
+    private static final String ETAT_DEFECTUEUX = "DEFECTUEUX";
 
     private final ReservationRepository reservations;
     private final SalleRepository salles;
     private final UserRepository users;
+    private final MaterielRepository materiels;
+    private final ServiceNotification notifications;
     private final int dureeMaxMinutes;
 
     public ServiceReservation(ReservationRepository reservations, SalleRepository salles,
-                              UserRepository users,
+                              UserRepository users, MaterielRepository materiels,
+                              ServiceNotification notifications,
                               @Value("${app.reservation.duree-max-minutes:240}") int dureeMaxMinutes) {
         this.reservations = reservations;
         this.salles = salles;
         this.users = users;
+        this.materiels = materiels;
+        this.notifications = notifications;
         this.dureeMaxMinutes = dureeMaxMinutes;
     }
 
     // ---------- Réserver ----------
 
+    /**
+     * Politique de stock :
+     *  - salle normale (confirmée directement) : le matériel est décrémenté à la création ;
+     *  - amphi (EN_ATTENTE) : le matériel est seulement vérifié, puis décrémenté à la validation admin.
+     */
     @Transactional
     public ReservationResponse creer(String email, ReservationRequest req) {
         User u = utilisateur(email);
@@ -84,7 +97,20 @@ public class ServiceReservation {
         // Amphi demandé par un non-admin : en attente de validation. Sinon : confirmée directement.
         boolean validationRequise = amphi && u.getRole() != Role.ADMIN;
         r.setStatut(validationRequise ? StatutReservation.EN_ATTENTE : StatutReservation.CONFIRMEE);
-        return ReservationResponse.from(reservations.save(r), false);
+
+        // Matériel (optionnel) : lignes + contrôle du stock
+        ajouterLignes(r, fusionner(req.materiels()));
+        if (!validationRequise) {
+            prendreStock(r);
+        }
+
+        Reservation saved = reservations.save(r);
+        if (validationRequise) {
+            notifications.demandeAmphi(saved);   // prévient les administrateurs
+        } else {
+            notifications.confirmation(saved);   // ignorée si le titulaire est admin
+        }
+        return ReservationResponse.from(saved, false);
     }
 
     // ---------- Consultation ----------
@@ -101,6 +127,29 @@ public class ServiceReservation {
         return reservations.findByStatutOrderByDateDebutAsc(StatutReservation.EN_ATTENTE).stream()
                 .map(r -> ReservationResponse.from(r, reservations.compterChevauchements(
                         r.getSalle().getId(), StatutReservation.CONFIRMEE, r.getDateDebut(), r.getDateFin()) > 0))
+                .toList();
+    }
+
+    /** Vue admin : recherche de toutes les réservations (par demandeur, e-mail ou salle) et par statut. */
+    @Transactional(readOnly = true)
+    public List<ReservationResponse> toutes(String q, StatutReservation statut) {
+        String needle = q == null ? "" : q.trim().toLowerCase();
+        return reservations.findAllByOrderByDateDebutDesc().stream()
+                .filter(r -> statut == null || r.getStatut() == statut)
+                .filter(r -> needle.isEmpty()
+                        || r.getUtilisateur().getNom().toLowerCase().contains(needle)
+                        || r.getUtilisateur().getEmail().toLowerCase().contains(needle)
+                        || r.getSalle().getNom().toLowerCase().contains(needle))
+                .map(r -> ReservationResponse.from(r, false)).toList();
+    }
+
+    /** Matériel proposé à la réservation : encore en stock et non défectueux. */
+    @Transactional(readOnly = true)
+    public List<MaterielDisponible> materielDisponible() {
+        return materiels.findByQuantiteDisponibleGreaterThanOrderByDesignationAsc(0).stream()
+                .filter(m -> !ETAT_DEFECTUEUX.equalsIgnoreCase(m.getEtat()))
+                .map(m -> new MaterielDisponible(m.getId(), m.getDesignation(),
+                        m.getQuantiteDisponible(), m.getEtat()))
                 .toList();
     }
 
@@ -205,7 +254,6 @@ public class ServiceReservation {
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Salle introuvable"));
         LocalDateTime maintenant = LocalDateTime.now();
         List<StatutReservation> statuts = List.of(StatutReservation.CONFIRMEE, StatutReservation.EN_ATTENTE);
-
         List<ReservationSalleItem> aVenir = reservations.aVenirSalle(salleId, statuts, maintenant).stream()
                 .map(r -> item(courant, r)).toList();
         List<ReservationSalleItem> passees = reservations
@@ -235,23 +283,59 @@ public class ServiceReservation {
 
     // ---------- Annuler ----------
 
+    /** Annulation par le propriétaire (ou par un admin sans motif via DELETE). */
     @Transactional
     public ReservationResponse annuler(String email, Long id) {
         User u = utilisateur(email);
-        Reservation r = trouver(id);
-        if (!r.getUtilisateur().getId().equals(u.getId()) && u.getRole() != Role.ADMIN) {
+        Reservation r = trouverVerrouille(id);
+        boolean proprietaire = r.getUtilisateur().getId().equals(u.getId());
+        if (!proprietaire && u.getRole() != Role.ADMIN) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Accès refusé");
         }
-        if (r.getStatut() != StatutReservation.CONFIRMEE && r.getStatut() != StatutReservation.EN_ATTENTE) {
+        return annulerInterne(u, r, null);
+    }
+
+    /** S5-A2 : annulation administrative avec motif obligatoire. */
+    @Transactional
+    public ReservationResponse annulerParAdmin(String emailAdmin, Long id, String motif) {
+        User admin = utilisateur(emailAdmin);
+        if (admin.getRole() != Role.ADMIN) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Accès refusé");
+        }
+        Reservation r = trouverVerrouille(id);
+        return annulerInterne(admin, r, motif.trim());
+    }
+
+    private ReservationResponse annulerInterne(User acteur, Reservation r, String motif) {
+        StatutReservation ancien = r.getStatut();
+        if (ancien != StatutReservation.CONFIRMEE && ancien != StatutReservation.EN_ATTENTE) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette réservation ne peut plus être annulée");
         }
-        if (!r.getDateDebut().isAfter(LocalDateTime.now())) {
+        LocalDateTime maintenant = LocalDateTime.now();
+        boolean proprietaire = r.getUtilisateur().getId().equals(acteur.getId());
+        boolean adminSurAutrui = acteur.getRole() == Role.ADMIN && !proprietaire;
+        if (adminSurAutrui) {
+            // L'admin peut intervenir tant que la réservation n'est pas terminée.
+            if (!r.getDateFin().isAfter(maintenant)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Annulation impossible : la réservation est déjà terminée");
+            }
+        } else if (!r.getDateDebut().isAfter(maintenant)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Annulation impossible : la réservation a déjà commencé");
         }
+
+        // Le stock n'a été décrémenté que pour une réservation CONFIRMEE : on ne restitue que dans ce cas.
+        if (ancien == StatutReservation.CONFIRMEE) {
+            rendreStock(r);
+        }
         r.setStatut(StatutReservation.ANNULEE);
-        r.setDateAnnulation(LocalDateTime.now());
-        return ReservationResponse.from(reservations.save(r), false);
+        r.setDateAnnulation(maintenant);
+        r.setAnnulePar(acteur);
+        r.setMotifAnnulation(motif == null || motif.isBlank() ? null : motif);
+        Reservation saved = reservations.save(r);
+        notifications.annulation(saved, acteur, motif);
+        return ReservationResponse.from(saved, false);
     }
 
     // ---------- Validation des amphis (admin) ----------
@@ -259,7 +343,7 @@ public class ServiceReservation {
     @Transactional
     public ReservationResponse valider(String emailAdmin, Long id) {
         User admin = utilisateur(emailAdmin);
-        Reservation r = trouver(id);
+        Reservation r = trouverVerrouille(id);
         salles.findByIdForUpdate(r.getSalle().getId()); // même verrou que la création
         if (r.getStatut() != StatutReservation.EN_ATTENTE) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette demande a déjà été traitée");
@@ -275,24 +359,90 @@ public class ServiceReservation {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Conflit : une réservation confirmée existe déjà sur ce créneau");
         }
+        // Décrémentation du matériel à la validation (échoue en 409 si le stock a baissé entre-temps)
+        prendreStock(r);
         r.setStatut(StatutReservation.CONFIRMEE);
         r.setDecideur(admin);
         r.setDateDecision(LocalDateTime.now());
-        return ReservationResponse.from(reservations.save(r), false);
+        Reservation saved = reservations.save(r);
+        notifications.confirmation(saved);
+        return ReservationResponse.from(saved, false);
     }
 
     @Transactional
     public ReservationResponse refuser(String emailAdmin, Long id, String motif) {
         User admin = utilisateur(emailAdmin);
-        Reservation r = trouver(id);
+        Reservation r = trouverVerrouille(id);
         if (r.getStatut() != StatutReservation.EN_ATTENTE) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette demande a déjà été traitée");
         }
+        // Aucun stock n'avait été décrémenté pour une demande EN_ATTENTE : rien à restituer.
         r.setStatut(StatutReservation.REFUSEE);
         r.setMotifRefus(motif.trim());
         r.setDecideur(admin);
         r.setDateDecision(LocalDateTime.now());
         return ReservationResponse.from(reservations.save(r), false);
+    }
+
+    // ---------- Matériel : lignes et stock ----------
+
+    /** Fusionne les doublons d'un même article et trie par id (ordre de verrouillage stable = pas d'interblocage). */
+    private Map<Long, Integer> fusionner(List<LigneMaterielRequest> demandes) {
+        Map<Long, Integer> m = new TreeMap<>();
+        if (demandes != null) {
+            for (LigneMaterielRequest d : demandes) {
+                m.merge(d.materielId(), d.quantite(), Integer::sum);
+            }
+        }
+        return m;
+    }
+
+    /** Crée les lignes de matériel de la réservation après avoir contrôlé existence, état et quantité. */
+    private void ajouterLignes(Reservation r, Map<Long, Integer> demandes) {
+        for (Map.Entry<Long, Integer> e : demandes.entrySet()) {
+            Materiel m = materiels.findByIdForUpdate(e.getKey()).orElseThrow(() ->
+                    new ResponseStatusException(HttpStatus.NOT_FOUND, "Matériel introuvable"));
+            if (ETAT_DEFECTUEUX.equalsIgnoreCase(m.getEtat())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "« " + m.getDesignation() + " » est défectueux et ne peut pas être réservé");
+            }
+            if (e.getValue() > m.getQuantiteDisponible()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, stockInsuffisant(m));
+            }
+            r.ajouterLigneMateriel(new LigneMaterielReservation(m, e.getValue()));
+        }
+    }
+
+    /** Décrémente le stock disponible pour toutes les lignes de la réservation. */
+    private void prendreStock(Reservation r) {
+        for (LigneMaterielReservation l : lignesTriees(r)) {
+            Materiel m = materiels.findByIdForUpdate(l.getMateriel().getId()).orElseThrow(() ->
+                    new ResponseStatusException(HttpStatus.NOT_FOUND, "Matériel introuvable"));
+            if (l.getQuantite() > m.getQuantiteDisponible()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, stockInsuffisant(m));
+            }
+            m.setQuantiteDisponible(m.getQuantiteDisponible() - l.getQuantite());
+        }
+    }
+
+    /** Restitue le stock (jamais au-delà de la quantité totale). */
+    private void rendreStock(Reservation r) {
+        for (LigneMaterielReservation l : lignesTriees(r)) {
+            Materiel m = materiels.findByIdForUpdate(l.getMateriel().getId()).orElse(null);
+            if (m == null) continue;
+            m.setQuantiteDisponible(Math.min(m.getQuantiteTotale(),
+                    m.getQuantiteDisponible() + l.getQuantite()));
+        }
+    }
+
+    private List<LigneMaterielReservation> lignesTriees(Reservation r) {
+        return r.getLignesMateriel().stream()
+                .sorted(Comparator.comparing(l -> l.getMateriel().getId())).toList();
+    }
+
+    private String stockInsuffisant(Materiel m) {
+        return "Stock insuffisant pour « " + m.getDesignation() + " » (disponible : "
+                + m.getQuantiteDisponible() + ")";
     }
 
     // ---------- Utilitaires ----------
@@ -363,8 +513,8 @@ public class ServiceReservation {
                 new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Utilisateur introuvable"));
     }
 
-    private Reservation trouver(Long id) {
-        return reservations.findById(id).orElseThrow(() ->
+    private Reservation trouverVerrouille(Long id) {
+        return reservations.findByIdForUpdate(id).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Réservation introuvable"));
     }
 }

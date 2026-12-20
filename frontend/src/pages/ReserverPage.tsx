@@ -1,20 +1,34 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Building2, Users, ShieldCheck, CalendarDays } from 'lucide-react'
+import { Building2, CalendarDays, Clock, Hourglass, ShieldCheck, Users } from 'lucide-react'
 import Navbar from '../components/Navbar'
+import ConfirmerReservation from '../components/ConfirmerReservation'
 import { getAuth } from '../lib/auth'
 import type { Salle } from '../lib/salles'
 import { reservationsApi, jourISO, fmt } from '../lib/reservations'
-import { Overlay, Label, inputCls, btnPrimary, btnGhost } from '../components/ui'
+import { Label, inputCls, btnPrimary, btnGhost } from '../components/ui'
 import PopupMessage, { type PopupProps } from '../components/PopupMessage'
 import HistoriqueSalleModal from '../components/HistoriqueSalleModal'
 import { getAlternatives, versIso } from '../api/planning'
 import { controleCreneau, expliquer } from '../api/erreurs'
 
 const DUREES = [30, 60, 90, 120, 180, 240]
+const libelleDuree = (m: number) =>
+  m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}`
 
 type Popup = Omit<PopupProps, 'onClose'>
+
+function Champ({ icone, titre, children }: { icone: ReactNode; titre: string; children: ReactNode }) {
+  return (
+    <div>
+      <Label>
+        <span className="flex items-center gap-1.5"><span className="text-gold">{icone}</span>{titre}</span>
+      </Label>
+      {children}
+    </div>
+  )
+}
 
 export default function ReserverPage() {
   const role = getAuth()?.role
@@ -130,62 +144,64 @@ export default function ReserverPage() {
   const cibleOccupee = salleCible !== null && !cible && !loading && !echec
   const liste = cible ? [cible] : cibleOccupee ? suggestions : libres.filter(aLesEquipements)
 
+  // Résumé lisible du créneau choisi
+  const dDebut = new Date(`${date}T${heure}`)
+  const dFin = new Date(dDebut.getTime() + duree * 60000)
+  const hh = (x: Date) => x.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+  const resume = Number.isNaN(dDebut.getTime()) ? ''
+    : `${dDebut.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} · ${hh(dDebut)} → ${hh(dFin)}`
+
   return (
     <div className="min-h-screen bg-ivory">
       <Navbar />
       <div className="p-6 md:p-10">
         <div className="mx-auto max-w-6xl">
-          <h1 className="font-display text-3xl font-bold text-bordeaux-900">Réserver une salle</h1>
+          <p className="text-xs font-semibold uppercase tracking-widest text-gold">Réservation</p>
+          <h1 className="mt-1 font-display text-3xl font-bold text-bordeaux-900">Réserver une salle</h1>
           <div className="mt-2 h-0.5 w-16 bg-gold" />
-          <p className="mt-3 text-sm text-slate-600">
+          <p className="mt-3 max-w-2xl text-sm text-slate-600">
             Choisissez un créneau : seules les salles libres sont affichées. Les amphithéâtres sont soumis à la
             validation de l'administration.
           </p>
 
-          <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="grid gap-3 md:grid-cols-5">
-              <div>
-                <Label>Date</Label>
+          {/* Filtres */}
+          <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+              <Champ icone={<CalendarDays size={14} />} titre="Date">
                 <input type="date" min={jourISO(0)} value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} />
-              </div>
-              <div>
-                <Label>Heure de début</Label>
+              </Champ>
+              <Champ icone={<Clock size={14} />} titre="Heure de début">
                 <input type="time" step={900} min="08:00" max="19:30" value={heure}
                   onChange={(e) => setHeure(e.target.value)} className={inputCls} />
-              </div>
-              <div>
-                <Label>Durée</Label>
+              </Champ>
+              <Champ icone={<Hourglass size={14} />} titre="Durée">
                 <select value={duree} onChange={(e) => setDuree(Number(e.target.value))} className={inputCls}>
-                  {DUREES.map((d) => (
-                    <option key={d} value={d}>{d >= 60 ? `${d / 60} h${d % 60 ? ' 30' : ''}` : `${d} min`}</option>
-                  ))}
+                  {DUREES.map((d) => <option key={d} value={d}>{libelleDuree(d)}</option>)}
                 </select>
-              </div>
-              <div>
-                <Label>Type</Label>
+              </Champ>
+              <Champ icone={<Building2 size={14} />} titre="Type">
                 <select value={type} onChange={(e) => setType(e.target.value)} className={inputCls}>
                   <option value="">Tous</option>
                   <option value="SALLE">Salle</option>
                   <option value="AMPHITHEATRE">Amphithéâtre</option>
                 </select>
-              </div>
-              <div>
-                <Label>Capacité min.</Label>
+              </Champ>
+              <Champ icone={<Users size={14} />} titre="Capacité min.">
                 <input type="number" min={1} value={capaciteMin} onChange={(e) => setCapaciteMin(e.target.value)}
                   placeholder="Ex. 30" className={inputCls} />
-              </div>
+              </Champ>
             </div>
 
             {nomsEquipements.length > 0 && (
-              <div className="mt-4">
+              <div className="mt-5 border-t border-slate-100 pt-4">
                 <Label>Équipements nécessaires</Label>
                 <div className="mt-1 flex flex-wrap gap-2">
                   {nomsEquipements.map((nom) => {
                     const actif = equipements.includes(nom)
                     return (
                       <button key={nom} type="button" onClick={() => basculer(nom)} aria-pressed={actif}
-                        className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
-                          actif ? 'border-bordeaux-600 bg-bordeaux-600 text-white'
+                        className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
+                          actif ? 'border-bordeaux-600 bg-bordeaux-600 text-white shadow-sm'
                             : 'border-slate-200 bg-white text-slate-600 hover:border-gold'}`}>
                         {nom}
                       </button>
@@ -196,10 +212,17 @@ export default function ReserverPage() {
             )}
           </div>
 
+          {resume && (
+            <p className="mt-4 flex items-center gap-2 text-sm text-slate-600">
+              <CalendarDays size={15} className="text-gold" />
+              Créneau recherché : <b className="capitalize text-bordeaux-900">{resume}</b>
+            </p>
+          )}
+
           {cibleOccupee && (
-            <div className="mt-6 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-800">
               <span>
-                La salle choisie n'est pas disponible à ce créneau.{' '}
+                <b>La salle choisie n'est pas disponible à ce créneau.</b>{' '}
                 {suggestions.length > 0
                   ? 'Voici des salles libres sur tout le créneau, avec au moins la même capacité :'
                   : 'Aucune salle équivalente n’est libre : essayez une autre heure ou retirez un équipement.'}
@@ -211,50 +234,91 @@ export default function ReserverPage() {
             </div>
           )}
 
-          {loading && <p className="mt-10 text-center text-slate-500">Recherche…</p>}
-          {!loading && !echec && liste.length === 0 && !cibleOccupee && (
-            <p className="mt-10 text-center text-slate-500">Aucune salle libre sur ce créneau.</p>
+          {/* En-tête des résultats */}
+          {!loading && !echec && liste.length > 0 && (
+            <h2 className="mt-8 font-display text-xl font-bold text-bordeaux-900">
+              {cibleOccupee ? 'Salles alternatives' : 'Salles disponibles'}
+              <span className="ml-2 rounded-full bg-bordeaux-600/10 px-2.5 py-0.5 align-middle font-sans text-xs font-semibold text-bordeaux-600">
+                {liste.length}
+              </span>
+            </h2>
           )}
 
-          <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {liste.map((s) => {
-              const amphi = s.type === 'AMPHITHEATRE'
-              return (
-                <div key={s.id} className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-display text-lg font-bold text-bordeaux-900">{s.nom}</h3>
-                    {amphi && (
-                      <span className="flex shrink-0 items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700">
-                        <ShieldCheck size={13} /> Validation requise
-                      </span>
-                    )}
+          {/* Chargement */}
+          {loading && (
+            <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="h-56 animate-pulse rounded-2xl border border-slate-200 bg-white" />
+              ))}
+            </div>
+          )}
+
+          {/* Aucun résultat */}
+          {!loading && !echec && liste.length === 0 && !cibleOccupee && (
+            <div className="mt-10 flex flex-col items-center rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
+              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-ivory text-gold"><Building2 size={26} /></span>
+              <p className="mt-4 font-semibold text-slate-800">Aucune salle libre sur ce créneau</p>
+              <p className="mt-1 text-sm text-slate-500">Essayez une autre heure, une durée plus courte ou retirez un filtre.</p>
+            </div>
+          )}
+
+          {/* Cartes des salles */}
+          {!loading && (
+            <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {liste.map((s) => {
+                const amphi = s.type === 'AMPHITHEATRE'
+                return (
+                  <div key={s.id}
+                    className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-gold hover:shadow-md">
+                    <div className={`h-1.5 ${amphi ? 'bg-gold' : 'bg-bordeaux-600'}`} />
+                    <div className="flex flex-1 flex-col p-5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <h3 className="font-display text-xl font-bold text-bordeaux-900">{s.nom}</h3>
+                          <p className="mt-0.5 text-xs font-medium text-slate-500">{amphi ? 'Amphithéâtre' : 'Salle'}</p>
+                        </div>
+                        <span className="flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Libre
+                        </span>
+                      </div>
+
+                      <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                        <div className="rounded-xl bg-ivory px-3 py-2">
+                          <p className="flex items-center gap-1.5 text-xs text-slate-500"><Building2 size={13} className="text-gold" /> Bâtiment</p>
+                          <p className="mt-0.5 font-semibold text-slate-800">{s.batiment}{s.etage ? ` · étage ${s.etage}` : ''}</p>
+                        </div>
+                        <div className="rounded-xl bg-ivory px-3 py-2">
+                          <p className="flex items-center gap-1.5 text-xs text-slate-500"><Users size={13} className="text-gold" /> Capacité</p>
+                          <p className="mt-0.5 font-semibold text-slate-800">{s.capacite} places</p>
+                        </div>
+                      </div>
+
+                      {amphi && (
+                        <p className="mt-3 flex items-center gap-1.5 text-xs font-medium text-amber-700">
+                          <ShieldCheck size={14} /> Validation de l'administration requise
+                        </p>
+                      )}
+
+                      <div className="mt-4 flex flex-wrap gap-1.5">
+                        {s.equipements.map((e) => (
+                          <span key={e.id} className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700">{e.nom}</span>
+                        ))}
+                      </div>
+
+                      <div className="mt-auto flex gap-2 pt-5">
+                        <button onClick={() => setAgendaId(s.id)} className={btnGhost + ' flex items-center gap-1.5'}>
+                          <CalendarDays size={15} /> Agenda
+                        </button>
+                        <button onClick={() => setChoix(s)} className={btnPrimary + ' flex-1'}>
+                          {amphi && role !== 'ADMIN' ? 'Envoyer une demande' : 'Réserver'}
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                  <div className="mt-3 space-y-1 text-sm text-slate-600">
-                    <p className="flex items-center gap-2">
-                      <Building2 size={15} className="text-gold" /> Bâtiment {s.batiment}
-                      {s.etage ? ` · étage ${s.etage}` : ''}
-                    </p>
-                    <p className="flex items-center gap-2">
-                      <Users size={15} className="text-gold" /> {s.capacite} places
-                    </p>
-                  </div>
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {s.equipements.map((e) => (
-                      <span key={e.id} className="rounded-md bg-ivory px-2 py-1 text-xs text-slate-700">{e.nom}</span>
-                    ))}
-                  </div>
-                  <div className="mt-auto flex gap-2 pt-5">
-                    <button onClick={() => setAgendaId(s.id)} className={btnGhost + ' flex items-center gap-1.5'}>
-                      <CalendarDays size={15} /> Agenda
-                    </button>
-                    <button onClick={() => setChoix(s)} className={btnPrimary + ' flex-1'}>
-                      {amphi && role !== 'ADMIN' ? 'Envoyer une demande' : 'Réserver'}
-                    </button>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
+                )
+              })}
+            </div>
+          )}
         </div>
       </div>
 
@@ -265,57 +329,5 @@ export default function ReserverPage() {
       {agendaId !== null && <HistoriqueSalleModal salleId={agendaId} onClose={() => setAgendaId(null)} />}
       {popup && <PopupMessage {...popup} onClose={() => setPopup(null)} />}
     </div>
-  )
-}
-
-function ConfirmerReservation({
-  salle, debut, duree, role, onClose, onDone, onError,
-}: {
-  salle: Salle; debut: string; duree: number; role?: string
-  onClose: () => void; onDone: (demande: boolean) => void; onError: (e: unknown) => void
-}) {
-  const amphi = salle.type === 'AMPHITHEATRE'
-  const demande = amphi && role !== 'ADMIN'
-  const [motif, setMotif] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    if (demande && !motif.trim()) return onError(new Error('Le motif est obligatoire pour un amphithéâtre'))
-    setBusy(true)
-    try {
-      await reservationsApi.creer({ salleId: salle.id, dateDebut: debut, dureeMinutes: duree, motif })
-      onDone(demande)
-    } catch (err) {
-      onError(err)
-      setBusy(false)
-    }
-  }
-
-  return (
-    <Overlay title={demande ? 'Demande de réservation' : 'Confirmer la réservation'} onClose={onClose}>
-      <form onSubmit={submit} className="space-y-4">
-        <div className="rounded-xl bg-ivory p-4 text-sm text-slate-700">
-          <p className="font-semibold text-bordeaux-900">{salle.nom} · bâtiment {salle.batiment}</p>
-          <p className="mt-1">{fmt(debut)} · {duree} min</p>
-        </div>
-        <div>
-          <Label>Motif {demande ? '' : '(optionnel)'}</Label>
-          <textarea rows={3} className={inputCls} value={motif} onChange={(e) => setMotif(e.target.value)}
-            placeholder={demande ? 'Ex. : Conférence de rentrée' : ''} />
-        </div>
-        {demande && (
-          <p className="text-xs text-slate-500">
-            Votre demande restera « En attente » jusqu'à la décision de l'administration.
-          </p>
-        )}
-        <div className="flex justify-end gap-3 pt-2">
-          <button type="button" onClick={onClose} className={btnGhost}>Annuler</button>
-          <button type="submit" disabled={busy} className={btnPrimary}>
-            {busy ? 'Envoi…' : demande ? 'Envoyer la demande' : 'Confirmer'}
-          </button>
-        </div>
-      </form>
-    </Overlay>
   )
 }

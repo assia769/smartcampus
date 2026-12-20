@@ -1,15 +1,18 @@
 package ma.ensak.smartcampus.entity;
 
+import jakarta.persistence.LockModeType;
 import ma.ensak.smartcampus.enums.StatutReservation;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface ReservationRepository extends JpaRepository<Reservation, Long> {
 
@@ -37,6 +40,17 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 
     @EntityGraph(attributePaths = {"salle", "utilisateur"})
     List<Reservation> findByStatutOrderByDateDebutAsc(StatutReservation statut);
+
+    // ---------- S5-A2 / S5-C3 ----------
+
+    /** Vue administrateur : toutes les réservations (le filtrage se fait dans le service). */
+    @EntityGraph(attributePaths = {"salle", "utilisateur"})
+    List<Reservation> findAllByOrderByDateDebutDesc();
+
+    /** Verrou en écriture : évite une double annulation / validation (et une double restitution du stock). */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from Reservation r where r.id = :id")
+    Optional<Reservation> findByIdForUpdate(@Param("id") Long id);
 
     // ---------- S5-B2 ----------
 

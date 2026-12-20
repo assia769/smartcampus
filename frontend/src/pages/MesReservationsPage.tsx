@@ -107,11 +107,21 @@ export default function MesReservationsPage() {
                       <td className="px-5 py-3 text-slate-700">
                         {fmt(r.dateDebut)} → {fmtHeure(r.dateFin)}
                         {r.motif && <p className="text-xs text-slate-500">{r.motif}</p>}
+                        {r.materiels.length > 0 && (
+                          <p className="text-xs text-slate-500">
+                            Matériel : {r.materiels.map((l) => `${l.designation} ×${l.quantite}`).join(', ')}
+                          </p>
+                        )}
                       </td>
                       <td className="px-5 py-3">
                         <span className={`rounded-full border px-3 py-1 text-xs font-medium ${st.cls}`}>{st.label}</span>
                         {r.statut === 'REFUSEE' && r.motifRefus && (
                           <p className="mt-1 text-xs text-red-600">Motif : {r.motifRefus}</p>
+                        )}
+                        {r.statut === 'ANNULEE' && r.annuleePar && r.annuleePar !== r.demandeurNom && (
+                          <p className="mt-1 text-xs text-slate-500">
+                            Annulée par l'administration{r.motifAnnulation ? ` : ${r.motifAnnulation}` : ''}
+                          </p>
                         )}
                       </td>
                       <td className="px-5 py-3 text-right">
