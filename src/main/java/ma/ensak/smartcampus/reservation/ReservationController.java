@@ -72,6 +72,43 @@ public class ReservationController {
         return service.calendrier(salleId, semaine);
     }
 
+    // ----- S5-B2 : alternatives, calendrier de la semaine, historique d'une salle -----
+
+    /** Ex. : /alternatives?salleId=3&debut=2026-12-21T10:00:00&dureeMinutes=120&capaciteMin=25&equipements=Projecteur&equipements=Climatisation */
+    @GetMapping("/alternatives")
+    public AlternativesResponse alternatives(
+            @RequestParam(required = false) Long salleId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime debut,
+            @RequestParam int dureeMinutes,
+            @RequestParam(required = false) Integer capaciteMin,
+            @RequestParam(required = false) TypeSalle type,
+            @RequestParam(required = false) List<String> equipements) {
+        return service.alternatives(salleId, debut, dureeMinutes, capaciteMin, type, equipements);
+    }
+
+    /** Toutes les salles réservées sur la semaine contenant la date (visible par tous les connectés). */
+    @GetMapping("/calendrier")
+    public List<CreneauSalleResponse> calendrierSemaine(
+            Authentication auth,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate semaine) {
+        return service.calendrierSemaine(auth.getName(), semaine);
+    }
+
+    /** Réservations passées et à venir d'une salle (noms visibles pour l'admin et le titulaire seulement). */
+    @GetMapping("/salle/{salleId}/historique")
+    public HistoriqueSalleResponse historique(Authentication auth, @PathVariable Long salleId) {
+        return service.historique(auth.getName(), salleId);
+    }
+
+    /** Agenda d'une salle sur la semaine contenant la date (pour voir quand elle est libre). */
+    @GetMapping("/salle/{salleId}/agenda")
+    public AgendaSalleResponse agenda(
+            Authentication auth,
+            @PathVariable Long salleId,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate semaine) {
+        return service.agendaSalle(auth.getName(), salleId, semaine);
+    }
+
     // ----- Admin : validation des amphis -----
 
     @GetMapping("/en-attente")
