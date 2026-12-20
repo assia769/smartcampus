@@ -31,6 +31,10 @@ public class Notification {
     @Column(nullable = false, length = 20)
     private StatutEnvoi statutEnvoi = StatutEnvoi.EN_ATTENTE;
 
+    /** Notification lue dans l'application (cloche avec compteur). */
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean lue = false;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "destinataire_id", nullable = false)
     private User destinataire;
@@ -40,6 +44,18 @@ public class Notification {
     private Reservation reservation;
 
     protected Notification() { }
+
+    /** Notification affichée dans l'application : considérée comme « envoyée » dès sa création. */
+    public Notification(TypeNotification type, String sujet, String message,
+                        User destinataire, Reservation reservation) {
+        this.type = type;
+        this.sujet = sujet;
+        this.message = message;
+        this.destinataire = destinataire;
+        this.reservation = reservation;
+        this.statutEnvoi = StatutEnvoi.ENVOYE;
+        this.dateEnvoi = LocalDateTime.now();
+    }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
@@ -55,6 +71,8 @@ public class Notification {
     public void setDateEnvoi(LocalDateTime dateEnvoi) { this.dateEnvoi = dateEnvoi; }
     public StatutEnvoi getStatutEnvoi() { return statutEnvoi; }
     public void setStatutEnvoi(StatutEnvoi statutEnvoi) { this.statutEnvoi = statutEnvoi; }
+    public boolean isLue() { return lue; }
+    public void setLue(boolean lue) { this.lue = lue; }
     public User getDestinataire() { return destinataire; }
     public void setDestinataire(User destinataire) { this.destinataire = destinataire; }
     public Reservation getReservation() { return reservation; }

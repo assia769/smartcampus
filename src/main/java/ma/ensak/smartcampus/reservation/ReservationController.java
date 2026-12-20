@@ -3,6 +3,7 @@ package ma.ensak.smartcampus.reservation;
 import jakarta.validation.Valid;
 import ma.ensak.smartcampus.dto.ReservationDtos.*;
 import ma.ensak.smartcampus.dto.SalleDtos.SalleResponse;
+import ma.ensak.smartcampus.enums.StatutReservation;
 import ma.ensak.smartcampus.enums.TypeSalle;
 import ma.ensak.smartcampus.service.ServiceReservation;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -38,6 +39,13 @@ public class ReservationController {
     @PreAuthorize("hasAnyRole('ETUDIANT','ENSEIGNANT','ADMIN')")
     public List<ReservationResponse> mes(Authentication auth) {
         return service.mes(auth.getName());
+    }
+
+    /** Matériel encore disponible, proposé dans le formulaire de réservation. */
+    @GetMapping("/materiel")
+    @PreAuthorize("hasAnyRole('ETUDIANT','ENSEIGNANT','ADMIN')")
+    public List<MaterielDisponible> materiel() {
+        return service.materielDisponible();
     }
 
     @DeleteMapping("/{id}")
@@ -128,5 +136,21 @@ public class ReservationController {
     public ReservationResponse refuser(Authentication auth, @PathVariable Long id,
                                        @Valid @RequestBody RefusRequest req) {
         return service.refuser(auth.getName(), id, req.motif());
+    }
+
+    // ----- Admin : recherche et annulation administrative (S5-A2) -----
+
+    @GetMapping("/admin")
+    @PreAuthorize("hasRole('ADMIN')")
+    public List<ReservationResponse> toutes(@RequestParam(required = false) String q,
+                                            @RequestParam(required = false) StatutReservation statut) {
+        return service.toutes(q, statut);
+    }
+
+    @PostMapping("/{id}/annuler-admin")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ReservationResponse annulerAdmin(Authentication auth, @PathVariable Long id,
+                                            @Valid @RequestBody AnnulationAdminRequest req) {
+        return service.annulerParAdmin(auth.getName(), id, req.motif());
     }
 }
