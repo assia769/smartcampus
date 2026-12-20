@@ -35,12 +35,14 @@ export default function App() {
         <Route path="/reservations" element={
           <Protected roles={['ETUDIANT', 'ENSEIGNANT', 'ADMIN']}><MesReservationsPage /></Protected>
         } />
-        <Route path="/demandes" element={
+                <Route path="/demandes" element={
           <Protected roles={['ADMIN']}><DemandesAmphiPage /></Protected>
+        } />
         <Route path="/admin/users" element={
           <Protected roles={['ADMIN']}><UsersPage /></Protected>
         } />
         <Route path="*" element={<Navigate to="/login" replace />} />
+        
       </Routes>
     </HashRouter>
   )
