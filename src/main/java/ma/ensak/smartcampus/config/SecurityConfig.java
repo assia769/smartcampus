@@ -38,11 +38,23 @@ public class SecurityConfig {
     .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
     .accessDeniedHandler(accessDeniedHandler()))
             .authorizeHttpRequests(a -> a
-                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                .requestMatchers("/api/auth/login").permitAll()
-                .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                .requestMatchers("/error").permitAll()
-                .anyRequest().authenticated())
+    .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+    .requestMatchers("/api/auth/login", "/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
+    .requestMatchers("/error").permitAll()
+    // ADMIN uniquement
+    .requestMatchers("/api/admin/**").hasRole("ADMIN")
+    .requestMatchers(HttpMethod.POST, "/api/salles/**").hasRole("ADMIN")
+    .requestMatchers(HttpMethod.PUT, "/api/salles/**").hasRole("ADMIN")
+    .requestMatchers(HttpMethod.DELETE, "/api/salles/**").hasRole("ADMIN")
+    .requestMatchers("/api/reservations/en-attente").hasRole("ADMIN")
+    .requestMatchers(HttpMethod.POST, "/api/reservations/*/valider", "/api/reservations/*/refuser").hasRole("ADMIN")
+    // SUPERVISEUR + ADMIN
+    .requestMatchers("/api/stock/**").hasAnyRole("SUPERVISEUR", "ADMIN")
+    // Réserver / voir / annuler : pas le superviseur
+    .requestMatchers(HttpMethod.POST, "/api/reservations").hasAnyRole("ETUDIANT", "ENSEIGNANT", "ADMIN")
+    .requestMatchers("/api/reservations/mes").hasAnyRole("ETUDIANT", "ENSEIGNANT", "ADMIN")
+    .requestMatchers(HttpMethod.DELETE, "/api/reservations/*").hasAnyRole("ETUDIANT", "ENSEIGNANT", "ADMIN")
+    .anyRequest().authenticated())
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

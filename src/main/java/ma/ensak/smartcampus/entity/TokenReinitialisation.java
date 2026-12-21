@@ -23,6 +23,12 @@ public class TokenReinitialisation {
     private User utilisateur;
 
     protected TokenReinitialisation() { }
+    public TokenReinitialisation(User utilisateur, String tokenHash, LocalDateTime expiration) {
+    this.utilisateur = utilisateur;
+    this.tokenHash = tokenHash;
+    this.expiration = expiration;
+}
+
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
