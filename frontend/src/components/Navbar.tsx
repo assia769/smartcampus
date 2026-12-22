@@ -2,27 +2,30 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import { LogOut } from 'lucide-react'
 import logo from '../assets/logo.png'
 import { clearAuth, getAuth, roleLabels } from '../lib/auth'
+import NotificationBell from './NotificationBell'
 
 const menus: Record<string, { label: string; to: string }[]> = {
-    ADMIN: [
+  ADMIN: [
     { label: 'Accueil', to: '/dashboard' },
     { label: 'Salles', to: '/salles' },
+    { label: 'Réservations', to: '/admin/reservations' },
     { label: 'Demandes amphi', to: '/demandes' },
+    { label: 'Utilisateurs', to: '/admin/users' },
     { label: 'Matériel', to: '/stock' },
   ],
   ENSEIGNANT: [
     { label: 'Accueil', to: '/dashboard' },
     { label: 'Salles', to: '/salles' },
+    { label: 'Planning', to: '/planning' },
     { label: 'Réserver', to: '/reserver' },
     { label: 'Mes réservations', to: '/reservations' },
   ],
   ETUDIANT: [
     { label: 'Accueil', to: '/dashboard' },
     { label: 'Salles', to: '/salles' },
+    { label: 'Planning', to: '/planning' },
     { label: 'Réserver', to: '/reserver' },
     { label: 'Mes réservations', to: '/reservations' },
-    { label: 'Utilisateurs', to: '/admin/users' },
-    { label: 'Stock', to: '/stock' },
   ],
   SUPERVISEUR: [
     { label: 'Accueil', to: '/dashboard' },
@@ -65,6 +68,7 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-3">
+          <NotificationBell />
           <div className="hidden text-right sm:block">
             <p className="text-sm font-semibold text-slate-900">{auth.nom}</p>
             <p className="text-xs text-slate-500">{roleLabels[auth.role] ?? auth.role}</p>

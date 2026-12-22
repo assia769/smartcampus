@@ -1,0 +1,10 @@
+---
+# Variables communes à tous les serveurs du groupe "web"
+# Nom de l'application : sert au dossier /var/www/<app_name>
+app_name: smartcampus
+# Texte du titre de la page d'accueil
+message_accueil: Bienvenue sur la plateforme SmartCampus
+# true : Nginx ajoute l'en-tête X-Serveur dans ses réponses
+entete_serveur: true
+# Référence au secret chiffré dans vault.yml (le préfixe vault_ indique l'origine)
+db_password: "{{ vault_db_password }}"

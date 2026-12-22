@@ -54,7 +54,13 @@ public class Reservation {
 
     @OneToMany(mappedBy = "reservation", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<LigneMaterielReservation> lignesMateriel = new ArrayList<>();
+    
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "annule_par_id")
+    private User annulePar;
 
+    @Column(name = "motif_annulation", length = 500)
+    private String motifAnnulation; 
     // protected Reservation() { }
     public Reservation() { }
     
@@ -91,4 +97,8 @@ public class Reservation {
         lignesMateriel.remove(ligne);
         ligne.setReservation(null);
     }
+    public User getAnnulePar() { return annulePar; }
+    public void setAnnulePar(User annulePar) { this.annulePar = annulePar; }
+    public String getMotifAnnulation() { return motifAnnulation; }
+    public void setMotifAnnulation(String motifAnnulation) { this.motifAnnulation = motifAnnulation; }
 }

@@ -3,6 +3,15 @@ import type { Salle } from './salles'
 
 export type StatutReservation = 'EN_ATTENTE' | 'CONFIRMEE' | 'REFUSEE' | 'ANNULEE'
 
+export type LigneMateriel = { materielId: number; designation: string; quantite: number }
+
+export type MaterielDispo = {
+  id: number
+  designation: string
+  quantiteDisponible: number
+  etat: string
+}
+
 export type Reservation = {
   id: number
   salleId: number
@@ -18,6 +27,10 @@ export type Reservation = {
   demandeurEmail: string
   dateCreation: string
   conflit: boolean
+  materiels: LigneMateriel[]
+  annuleePar: string | null
+  dateAnnulation: string | null
+  motifAnnulation: string | null
 }
 
 export type ReservationInput = {
@@ -25,6 +38,7 @@ export type ReservationInput = {
   dateDebut: string
   dureeMinutes: number
   motif: string
+  materiels?: { materielId: number; quantite: number }[]
 }
 
 export type Recherche = { debut: string; dureeMinutes: number; type?: string; capaciteMin?: string }
@@ -79,6 +93,7 @@ export const reservationsApi = {
     request<Salle[]>(
       `/suggestions?salleId=${salleId}&debut=${encodeURIComponent(debut)}&dureeMinutes=${dureeMinutes}`,
     ),
+  materiel: () => request<MaterielDispo[]>('/materiel'),
   creer: (d: ReservationInput) =>
     request<Reservation>('', {
       method: 'POST',
@@ -87,6 +102,7 @@ export const reservationsApi = {
         dateDebut: d.dateDebut,
         dureeMinutes: d.dureeMinutes,
         motif: d.motif,
+        materiels: d.materiels ?? [],
       }),
     }),
   mes: () => request<Reservation[]>('/mes'),
@@ -95,4 +111,14 @@ export const reservationsApi = {
   valider: (id: number) => request<Reservation>(`/${id}/valider`, { method: 'POST' }),
   refuser: (id: number, motif: string) =>
     request<Reservation>(`/${id}/refuser`, { method: 'POST', body: JSON.stringify({ motif }) }),
+
+  // Admin (S5-A2)
+  toutes: (q = '', statut = '') => {
+    const p = new URLSearchParams()
+    if (q.trim()) p.set('q', q.trim())
+    if (statut) p.set('statut', statut)
+    return request<Reservation[]>(`/admin?${p.toString()}`)
+  },
+  annulerAdmin: (id: number, motif: string) =>
+    request<Reservation>(`/${id}/annuler-admin`, { method: 'POST', body: JSON.stringify({ motif }) }),
 }
