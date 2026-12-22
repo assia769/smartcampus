@@ -3,6 +3,7 @@ package ma.ensak.smartcampus.admin;
 import ma.ensak.smartcampus.admin.AdminUserDtos.*;
 import ma.ensak.smartcampus.enums.Role;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -10,6 +11,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/admin/users")
+@PreAuthorize("hasRole('ADMIN')")
 public class AdminUserController {
 
     private final AdminUserService service;

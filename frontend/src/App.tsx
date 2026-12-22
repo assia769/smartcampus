@@ -11,6 +11,8 @@ import DemandesAmphiPage from './pages/DemandesAmphiPage'
 import UsersPage from './pages/UsersPage'
 import AlternativesPage from './components/AlternativesPage'
 import { getAuth } from './lib/auth'
+import ForgotPasswordPage from './pages/ForgotPasswordPage'
+import ResetPasswordPage from './pages/ResetPasswordPage'
 import AdminReservationsPage from './pages/AdminReservationsPage'
 
 function Protected({ children, roles }: { children: ReactNode; roles?: string[] }) {
@@ -47,6 +49,8 @@ export default function App() {
         <Route path="/admin/users" element={
           <Protected roles={['ADMIN']}><UsersPage /></Protected>
         } />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
         <Route path="/admin/reservations" element={
           <Protected roles={['ADMIN']}><AdminReservationsPage /></Protected>
