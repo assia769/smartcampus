@@ -45,3 +45,6 @@ tfplan*
 *.tfvars
 *.tfvars.json
 crash.log
+
+
+demo-commandes.txt
