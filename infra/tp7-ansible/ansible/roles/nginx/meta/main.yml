@@ -1,4 +1,3 @@
-
 ---
 galaxy_info:
   author: SmartCampus Team
@@ -10,5 +9,4 @@ galaxy_info:
     - nginx
     - web
     - smartcampus
-
 dependencies: []
