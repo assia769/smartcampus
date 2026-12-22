@@ -46,8 +46,10 @@ public class SecurityConfig {
     .requestMatchers(HttpMethod.POST, "/api/salles/**").hasRole("ADMIN")
     .requestMatchers(HttpMethod.PUT, "/api/salles/**").hasRole("ADMIN")
     .requestMatchers(HttpMethod.DELETE, "/api/salles/**").hasRole("ADMIN")
-    .requestMatchers("/api/reservations/en-attente").hasRole("ADMIN")
+        .requestMatchers("/api/reservations/en-attente").hasRole("ADMIN")
     .requestMatchers(HttpMethod.POST, "/api/reservations/*/valider", "/api/reservations/*/refuser").hasRole("ADMIN")
+    .requestMatchers(HttpMethod.GET, "/api/reservations/admin").hasRole("ADMIN")
+    .requestMatchers(HttpMethod.POST, "/api/reservations/*/annuler-admin").hasRole("ADMIN")
     // SUPERVISEUR + ADMIN
     .requestMatchers("/api/stock/**").hasAnyRole("SUPERVISEUR", "ADMIN")
     // Réserver / voir / annuler : pas le superviseur
