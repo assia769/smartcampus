@@ -16,4 +16,15 @@ public class NotificationDtos {
     }
 
     public record NombreNonLues(long count) {}
+
+    /** Vue administrateur d'un envoi en échec. « definitif » : plus aucune tentative automatique. */
+    public record EchecResponse(Long id, TypeNotification type, String sujet, String destinataire,
+                                int tentatives, String derniereErreur, LocalDateTime dateDernierEssai,
+                                boolean definitif) {
+        public static EchecResponse from(Notification n, int maxTentatives) {
+            return new EchecResponse(n.getId(), n.getType(), n.getSujet(), n.getDestinataire().getEmail(),
+                    n.getTentatives(), n.getDerniereErreur(), n.getDateDernierEssai(),
+                    n.getTentatives() >= maxTentatives);
+        }
+    }
 }

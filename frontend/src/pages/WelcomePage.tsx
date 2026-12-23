@@ -10,6 +10,7 @@ import { getAuth, roleLabels } from '../lib/auth'
 import { reservationsApi, fmt, fmtHeure, type Reservation } from '../lib/reservations'
 import { notificationsApi, type Notif } from '../lib/notifications'
 import { chargerStock, SEUIL_STOCK_FAIBLE, type ArticleStock } from '../lib/accueil'
+import EchecsNotifications from '../components/EchecsNotifications'
 
 const SOUS_TITRES: Record<string, string> = {
   ADMIN: 'Pilotez les salles, les demandes d’amphithéâtre et les réservations du campus.',
@@ -299,7 +300,7 @@ function AdminAccueil() {
         <StatCard icone={<AlertTriangle size={22} />} label="Articles en stock faible" valeur={stock === null ? '…' : faibles}
           accent="bg-red-100 text-red-700" to="/stock" />
       </div>
-
+      <EchecsNotifications />
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Carte titre="Demandes d'amphithéâtre à traiter" icone={<ShieldCheck size={18} />}

@@ -10,6 +10,18 @@ export type Notif = {
   reservationId: number
 }
 
+/** Envoi en échec (vue administrateur). « definitif » : plus aucune tentative automatique. */
+export type Echec = {
+  id: number
+  type: Notif['type']
+  sujet: string
+  destinataire: string
+  tentatives: number
+  derniereErreur: string | null
+  dateDernierEssai: string | null
+  definitif: boolean
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getAuth()?.token
   const res = await fetch(`${API_URL}/api/notifications${path}`, {
@@ -31,4 +43,6 @@ export const notificationsApi = {
   nonLues: () => request<{ count: number }>('/non-lues'),
   marquerLue: (id: number) => request<void>(`/${id}/lue`, { method: 'POST' }),
   toutMarquerLu: () => request<void>('/lues', { method: 'POST' }),
+  echecs: () => request<Echec[]>('/echecs'),
+  renvoyer: (id: number) => request<void>(`/${id}/renvoyer`, { method: 'POST' }),
 }

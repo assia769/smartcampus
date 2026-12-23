@@ -27,6 +27,7 @@ services:
       SPRING_MAIL_HOST: mailpit
       SPRING_MAIL_PORT: 1025
       APP_FRONTEND_URL: http://localhost:3000
+      APP_NOTIFICATIONS_EMAIL_ENABLED: "true"
     depends_on:
       db:
         condition: service_healthy

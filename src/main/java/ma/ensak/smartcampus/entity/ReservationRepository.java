@@ -1,7 +1,9 @@
 package ma.ensak.smartcampus.entity;
 
 import jakarta.persistence.LockModeType;
+import ma.ensak.smartcampus.enums.Role;
 import ma.ensak.smartcampus.enums.StatutReservation;
+import ma.ensak.smartcampus.enums.TypeNotification;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -51,6 +53,23 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from Reservation r where r.id = :id")
     Optional<Reservation> findByIdForUpdate(@Param("id") Long id);
+
+    // ---------- S6-C3 : rappels ----------
+
+    /**
+     * Ids des réservations à rappeler : confirmées, qui commencent entre maintenant et la limite,
+     * dont le titulaire n'est pas admin et qui n'ont pas encore de notification de ce type.
+     */
+    @Query("select r.id from Reservation r where r.statut = :statut "
+            + "and r.dateDebut > :maintenant and r.dateDebut <= :limite "
+            + "and r.utilisateur.role <> :roleExclu "
+            + "and not exists (select n.id from Notification n where n.reservation = r and n.type = :type) "
+            + "order by r.dateDebut")
+    List<Long> aRappeler(@Param("statut") StatutReservation statut,
+                         @Param("maintenant") LocalDateTime maintenant,
+                         @Param("limite") LocalDateTime limite,
+                         @Param("roleExclu") Role roleExclu,
+                         @Param("type") TypeNotification type);
 
     // ---------- S5-B2 ----------
 

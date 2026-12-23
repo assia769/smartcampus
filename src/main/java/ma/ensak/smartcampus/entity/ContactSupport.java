@@ -1,7 +1,5 @@
 package ma.ensak.smartcampus.entity;
 
- 
-
 import jakarta.persistence.*;
 
 @Entity
@@ -17,6 +15,11 @@ public class ContactSupport {
     private String telephone;
 
     protected ContactSupport() { }
+
+    public ContactSupport(String nomTechnicien, String telephone) {
+        this.nomTechnicien = nomTechnicien;
+        this.telephone = telephone;
+    }
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
