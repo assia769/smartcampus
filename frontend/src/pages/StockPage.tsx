@@ -3,8 +3,8 @@ import type { FormEvent, ReactNode } from 'react'
 import { Plus, Search, Pencil, Trash2, ArrowUpDown, AlertTriangle, X } from 'lucide-react'
 import Navbar from '../components/Navbar'
 import { stockApi, type Materiel, type MaterielInput } from '../lib/stock'
+import { SEUIL_STOCK_FAIBLE as SEUIL_FAIBLE } from '../lib/accueil'
 
-const SEUIL_FAIBLE = 5
 
 const ETATS = [
   { value: 'BON', label: 'Bon état', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },

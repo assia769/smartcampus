@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
-import { LogOut } from 'lucide-react'
+import { LifeBuoy, LogOut } from 'lucide-react'
 import logo from '../assets/logo.png'
 import { clearAuth, getAuth, roleLabels } from '../lib/auth'
 import NotificationBell from './NotificationBell'
+import SupportModal from './SupportModal'
 
 const menus: Record<string, { label: string; to: string }[]> = {
   ADMIN: [
@@ -12,6 +14,7 @@ const menus: Record<string, { label: string; to: string }[]> = {
     { label: 'Demandes amphi', to: '/demandes' },
     { label: 'Utilisateurs', to: '/admin/users' },
     { label: 'Matériel', to: '/stock' },
+    { label: 'Feedbacks', to: '/admin/feedbacks' },
   ],
   ENSEIGNANT: [
     { label: 'Accueil', to: '/dashboard' },
@@ -19,6 +22,7 @@ const menus: Record<string, { label: string; to: string }[]> = {
     { label: 'Planning', to: '/planning' },
     { label: 'Réserver', to: '/reserver' },
     { label: 'Mes réservations', to: '/reservations' },
+    { label: 'Feedback', to: '/feedback' },
   ],
   ETUDIANT: [
     { label: 'Accueil', to: '/dashboard' },
@@ -26,17 +30,20 @@ const menus: Record<string, { label: string; to: string }[]> = {
     { label: 'Planning', to: '/planning' },
     { label: 'Réserver', to: '/reserver' },
     { label: 'Mes réservations', to: '/reservations' },
+    { label: 'Feedback', to: '/feedback' },
   ],
   SUPERVISEUR: [
     { label: 'Accueil', to: '/dashboard' },
     { label: 'Salles', to: '/salles' },
     { label: 'Stock', to: '/stock' },
+    { label: 'Feedback', to: '/feedback' },
   ],
 }
 
 export default function Navbar() {
   const auth = getAuth()
   const navigate = useNavigate()
+  const [support, setSupport] = useState(false)
   if (!auth) return null
 
   const logout = () => {
@@ -68,6 +75,14 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-3">
+          <button
+            onClick={() => setSupport(true)}
+            aria-label="Aide et support"
+            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 transition hover:border-gold hover:text-bordeaux-600"
+          >
+            <LifeBuoy size={16} />
+            <span className="hidden xl:inline">Aide et support</span>
+          </button>
           <NotificationBell />
           <div className="hidden text-right sm:block">
             <p className="text-sm font-semibold text-slate-900">{auth.nom}</p>
@@ -81,6 +96,8 @@ export default function Navbar() {
           </button>
         </div>
       </nav>
+
+      {support && <SupportModal onClose={() => setSupport(false)} />}
     </header>
   )
 }

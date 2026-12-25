@@ -24,6 +24,12 @@ public class Feedback {
 
     protected Feedback() { }
 
+    public Feedback(User utilisateur, int note, String commentaire) {
+        this.utilisateur = utilisateur;
+        this.note = note;
+        this.commentaire = commentaire;
+    }
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public Integer getNote() { return note; }
