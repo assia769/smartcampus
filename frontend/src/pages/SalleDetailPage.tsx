@@ -88,6 +88,10 @@ export default function SalleDetailPage() {
                   <p>{salle.type === 'AMPHITHEATRE' ? 'Amphithéâtre' : 'Salle'}</p>
                 </div>
                 {salle.description && <p className="mt-4 text-sm text-slate-600">{salle.description}</p>}
+                <Link to={`/incidents/signaler?salle=${salle.id}`}
+                  className="mt-4 inline-block rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:border-gold">
+                  Signaler un problème
+                </Link>
               </div>
 
               <div className="mt-8 flex items-center justify-between">
