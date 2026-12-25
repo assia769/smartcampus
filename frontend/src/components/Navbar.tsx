@@ -10,6 +10,7 @@ const menus: Record<string, { label: string; to: string }[]> = {
     { label: 'Salles', to: '/salles' },
     { label: 'Réservations', to: '/admin/reservations' },
     { label: 'Demandes amphi', to: '/demandes' },
+    { label: 'Incidents', to: '/admin/incidents' },
     { label: 'Utilisateurs', to: '/admin/users' },
     { label: 'Matériel', to: '/stock' },
   ],
@@ -19,6 +20,7 @@ const menus: Record<string, { label: string; to: string }[]> = {
     { label: 'Planning', to: '/planning' },
     { label: 'Réserver', to: '/reserver' },
     { label: 'Mes réservations', to: '/reservations' },
+    { label: 'Signaler', to: '/incidents/signaler' },
   ],
   ETUDIANT: [
     { label: 'Accueil', to: '/dashboard' },
@@ -26,11 +28,13 @@ const menus: Record<string, { label: string; to: string }[]> = {
     { label: 'Planning', to: '/planning' },
     { label: 'Réserver', to: '/reserver' },
     { label: 'Mes réservations', to: '/reservations' },
+    { label: 'Signaler', to: '/incidents/signaler' },
   ],
   SUPERVISEUR: [
     { label: 'Accueil', to: '/dashboard' },
     { label: 'Salles', to: '/salles' },
     { label: 'Stock', to: '/stock' },
+    { label: 'Signaler', to: '/incidents/signaler' },
   ],
 }
 
