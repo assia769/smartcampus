@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { getCalendrierSemaine, heure, lundiDe, type CreneauSalle } from '../api/planning'
+import { getCalendrierSemaine, getSalles, heure, lundiDe, type CreneauSalle } from '../api/planning'
 import { expliquer } from '../api/erreurs'
 import HistoriqueSalleModal from './HistoriqueSalleModal'
 import PopupMessage, { type PopupProps } from './PopupMessage'
@@ -16,6 +16,13 @@ export default function CalendrierSemaine({ rafraichir = 0 }: { rafraichir?: num
   const [chargement, setChargement] = useState(true)
   const [popup, setPopup] = useState<PopupProps | null>(null)
   const [salleOuverte, setSalleOuverte] = useState<number | null>(null)
+  const [horsService, setHorsService] = useState<{ id: number; nom: string; batiment: string }[]>([])
+
+  useEffect(() => {
+    getSalles()
+      .then((s) => setHorsService(s.filter((x) => x.etat === 'HORS_SERVICE')))
+      .catch(() => setHorsService([]))
+  }, [rafraichir])
 
   useEffect(() => {
     let annule = false
@@ -64,6 +71,13 @@ export default function CalendrierSemaine({ rafraichir = 0 }: { rafraichir?: num
           </select>
         </label>
       </div>
+
+      {horsService.some((s) => !batiment || s.batiment === batiment) && (
+        <p className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700">
+          <b>Hors service, non réservables :</b>{' '}
+          {horsService.filter((s) => !batiment || s.batiment === batiment).map((s) => s.nom).join(', ')}
+        </p>
+      )}
 
       <div className="mt-4 overflow-x-auto">
         <table className="w-full min-w-[720px] table-fixed border-collapse text-xs">
