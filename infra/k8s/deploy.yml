@@ -1,0 +1,48 @@
+---
+- name: Deployer SmartCampus
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    tag: "{{ lookup('env', 'TAG') }}"
+    racine: "{{ playbook_dir }}/../.."
+  tasks:
+    - name: Charger les images dans Minikube
+      ansible.builtin.command:
+        cmd: "minikube image load {{ item }}:{{ tag }}"
+      loop:
+        - smartcampus
+        - smartcampus-frontend
+      changed_when: true
+
+    - name: Appliquer la configuration, la base et le service
+      ansible.builtin.command:
+        cmd: "kubectl apply -f k8s/{{ item }}.yaml"
+        chdir: "{{ racine }}"
+      loop:
+        - configmap
+        - secret
+        - db
+        - service
+      changed_when: true
+
+    - name: Deployer le backend et le frontend avec la nouvelle image
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          sed 's/:1\.0/:{{ tag }}/' k8s/{{ item }}.yaml | kubectl apply -f -
+        chdir: "{{ racine }}"
+        executable: /bin/bash
+      loop:
+        - deployment
+        - frontend
+      changed_when: true
+
+    - name: Attendre que les Pods soient prets
+      ansible.builtin.command:
+        cmd: "kubectl rollout status deployment/{{ item }} --timeout=300s"
+      loop:
+        - db
+        - smartcampus
+        - frontend
+      changed_when: false
