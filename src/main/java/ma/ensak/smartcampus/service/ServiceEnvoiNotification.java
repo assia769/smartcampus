@@ -60,7 +60,7 @@ public class ServiceEnvoiNotification {
     /** Envoie UNE notification, dans sa propre transaction. */
     @Transactional
     public void expedier(Long id) {
-        Notification n = repo.findById(id).orElse(null);
+        Notification n = repo.findByIdForUpdate(id).orElse(null);
         if (n == null || n.getStatutEnvoi() == StatutEnvoi.ENVOYE) return; // déjà envoyée : pas de doublon
         try {
             SimpleMailMessage mail = new SimpleMailMessage();

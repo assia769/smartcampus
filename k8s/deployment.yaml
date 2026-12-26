@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: smartcampus
-          image: smartcampus:3.0
+          image: smartcampus:3.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8081
