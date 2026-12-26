@@ -1,0 +1,22 @@
+---
+- name: Verifier SmartCampus
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Attendre le frontend
+      ansible.builtin.uri:
+        url: http://localhost:3001/
+      register: front
+      until: front.status == 200
+      retries: 30
+      delay: 5
+
+    - name: Attendre le backend (acces refuse sans connexion)
+      ansible.builtin.uri:
+        url: http://localhost:3001/api/salles
+        status_code: [401, 403]
+      register: api
+      until: api.status in [401, 403]
+      retries: 40
+      delay: 5
