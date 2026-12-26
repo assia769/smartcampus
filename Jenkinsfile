@@ -4,8 +4,10 @@ pipeline {
     agent any
 
     // Un seul build à la fois
-    options { disableConcurrentBuilds() }
-
+    options {
+        disableConcurrentBuilds()
+        timeout(time: 60, unit: 'MINUTES')
+    }
     // Vérifier GitHub toutes les 2 minutes environ
     triggers { pollSCM('H/2 * * * *') }
 
