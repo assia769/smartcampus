@@ -17,12 +17,15 @@ public class ServiceSalle {
     private final SalleRepository salles;
     private final EquipementSalleRepository equipements;
     private final ReservationRepository reservations;
+    private final IncidentRepository incidents;
 
     public ServiceSalle(SalleRepository salles, EquipementSalleRepository equipements,
-                        ReservationRepository reservations) {
+                        ReservationRepository reservations,
+                        IncidentRepository incidents) {
         this.salles = salles;
         this.equipements = equipements;
         this.reservations = reservations;
+        this.incidents = incidents;
     }
 
     // ---------- Salles ----------
@@ -81,6 +84,10 @@ public class ServiceSalle {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Suppression impossible : cette salle a des réservations. "
                             + "Passez-la à l'état HORS_SERVICE pour conserver l'historique.");
+        }
+        if (incidents.existsBySalleId(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Suppression impossible : cette salle a des incidents. Passez-la à l'état HORS_SERVICE.");
         }
         salles.delete(s); // les équipements sont supprimés en cascade
     }

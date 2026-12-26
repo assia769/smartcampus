@@ -40,6 +40,13 @@ public class Incident {
 
     protected Incident() { }
 
+    public Incident(String type, String description, Salle salle, User declarant) {
+        this.type = type;
+        this.description = description;
+        this.salle = salle;
+        this.declarant = declarant;
+    }
+
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }
     public String getType() { return type; }

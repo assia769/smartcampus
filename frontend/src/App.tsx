@@ -10,6 +10,8 @@ import MesReservationsPage from './pages/MesReservationsPage'
 import DemandesAmphiPage from './pages/DemandesAmphiPage'
 import UsersPage from './pages/UsersPage'
 import AlternativesPage from './components/AlternativesPage'
+import SignalerIncidentPage from './pages/SignalerIncidentPage'
+import AdminIncidentsPage from './pages/AdminIncidentsPage'
 import { getAuth } from './lib/auth'
 import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
@@ -51,6 +53,11 @@ export default function App() {
         <Route path="/admin/users" element={
           <Protected roles={['ADMIN']}><UsersPage /></Protected>
         } />
+        <Route path="/incidents/signaler" element={<Protected><SignalerIncidentPage /></Protected>} />
+        <Route path="/admin/incidents" element={
+          <Protected roles={['ADMIN']}><AdminIncidentsPage /></Protected>
+        } />
+        <Route path="*" element={<Navigate to="/login" replace />} />
         <Route path="/admin/reservations" element={
           <Protected roles={['ADMIN']}><AdminReservationsPage /></Protected>
         } />

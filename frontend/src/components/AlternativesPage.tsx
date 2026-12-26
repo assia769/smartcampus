@@ -146,7 +146,7 @@ export default function AlternativesPage() {
                   <select className={inputCls} value={salleId}
                     onChange={(e) => setSalleId(e.target.value ? Number(e.target.value) : '')}>
                     <option value="">Aucune (chercher toutes les salles libres)</option>
-                    {salles.map((s) => <option key={s.id} value={s.id}>{s.nom} · {s.batiment} · {s.capacite} places</option>)}
+                    {salles.filter((s) => s.etat === 'DISPONIBLE').map((s) => <option key={s.id} value={s.id}>{s.nom} · {s.batiment} · {s.capacite} places</option>)}
                   </select>
                 </Champ>
               </div>
