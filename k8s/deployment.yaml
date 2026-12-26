@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: smartcampus
-          image: smartcampus:1.0
+          image: smartcampus:3.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8081
@@ -23,6 +23,11 @@ spec:
                 name: smartcampus-config
             - secretRef:
                 name: smartcampus-secret
+            - secretRef:
+                name: smartcampus-jwt
+            - secretRef:
+                name: smartcampus-mail
+                optional: true
           readinessProbe:
             tcpSocket:
               port: 8081
@@ -33,3 +38,5 @@ spec:
               port: 8081
             initialDelaySeconds: 60
             periodSeconds: 15
+
+            
