@@ -3,7 +3,7 @@ pipeline {
 
     options {
         disableConcurrentBuilds()
-        timeout(time: 30, unit: 'MINUTES')
+        timeout(time: 45, unit: 'MINUTES')
     }
 
     triggers { pollSCM('H/2 * * * *') }
@@ -16,9 +16,11 @@ pipeline {
         stage('Checkout') {
             steps { checkout scm }
         }
+
         stage('Build') {
             steps { sh 'mvn -B clean package -DskipTests' }
         }
+
         stage('Test') {
             steps { sh 'mvn -B test' }
             post {
@@ -27,9 +29,9 @@ pipeline {
                 }
             }
         }
+
         stage('Docker build') {
             steps {
-                // Réessayer en cas de coupure réseau
                 retry(5) {
                     sh '''
                         for img in eclipse-temurin:17-jre node:22-alpine nginx:alpine; do
@@ -41,18 +43,25 @@ pipeline {
                 }
             }
         }
-        // Terraform cree le reseau, le volume et les 3 conteneurs
+
         stage('Infrastructure Terraform') {
             steps {
                 dir('infra/app') {
                     sh 'terraform fmt -diff'
-                    sh 'terraform init -input=false'
+                    sh '''
+                        CACHE=$WORKSPACE/infra/tp7-ansible/terraform/.terraform/providers
+                        if [ -d $CACHE/registry.terraform.io/kreuzwerker/docker/3.9.0 ]; then
+                            terraform init -input=false -plugin-dir=$CACHE
+                        else
+                            terraform init -input=false
+                        fi
+                    '''
                     sh 'terraform validate'
                     sh 'terraform apply -auto-approve -input=false -var tag=$TAG'
                 }
             }
         }
-        // Ansible verifie que l'application repond
+
         stage('Verification Ansible') {
             steps {
                 sh 'ansible-playbook -i localhost, infra/app/verify.yml'
