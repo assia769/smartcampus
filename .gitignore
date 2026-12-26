@@ -48,3 +48,6 @@ crash.log
 # Ansible - fichiers sensibles et inventaire généré
 infra/tp7-ansible/ansible/.vault_pass
 infra/tp7-ansible/ansible/inventaire/hosts.ini
+
+
+demo-commandes.txt

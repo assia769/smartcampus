@@ -13,7 +13,11 @@ import AlternativesPage from './components/AlternativesPage'
 import SignalerIncidentPage from './pages/SignalerIncidentPage'
 import AdminIncidentsPage from './pages/AdminIncidentsPage'
 import { getAuth } from './lib/auth'
+import ForgotPasswordPage from './pages/ForgotPasswordPage'
+import ResetPasswordPage from './pages/ResetPasswordPage'
 import AdminReservationsPage from './pages/AdminReservationsPage'
+import FeedbackPage from './pages/FeedbackPage'
+import AdminFeedbacksPage from './pages/AdminFeedbacksPage'
 
 function Protected({ children, roles }: { children: ReactNode; roles?: string[] }) {
   const auth = getAuth()
@@ -57,6 +61,16 @@ export default function App() {
         <Route path="/admin/reservations" element={
           <Protected roles={['ADMIN']}><AdminReservationsPage /></Protected>
         } />
+        {/* S6-C1 : feedback (tous sauf admin) et liste administrative */}
+        <Route path="/feedback" element={
+          <Protected roles={['ETUDIANT', 'ENSEIGNANT', 'SUPERVISEUR']}><FeedbackPage /></Protected>
+        } />
+        <Route path="/admin/feedbacks" element={
+          <Protected roles={['ADMIN']}><AdminFeedbacksPage /></Protected>
+        } />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     </HashRouter>
   )
