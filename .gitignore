@@ -51,3 +51,4 @@ infra/tp7-ansible/ansible/inventaire/hosts.ini
 
 
 demo-commandes.txt
+rapport-tests-api.csv
