@@ -55,7 +55,7 @@ class ServiceEnvoiNotificationTest {
         // true : notification à envoyer par e-mail (statut EN_ATTENTE)
         notification = new Notification(TypeNotification.CONFIRMATION, "Réservation confirmée",
                 "Votre réservation est confirmée.", prof, r, true);
-        when(repo.findById(1L)).thenReturn(Optional.of(notification));
+        when(repo.findByIdForUpdate(1L)).thenReturn(Optional.of(notification));
     }
 
     // =====================================================================
@@ -150,7 +150,7 @@ class ServiceEnvoiNotificationTest {
 
     @Test
     void notificationIntrouvable_neFaitRien() {
-        when(repo.findById(404L)).thenReturn(Optional.empty());
+        when(repo.findByIdForUpdate(404L)).thenReturn(Optional.empty());
 
         service.expedier(404L);
 
