@@ -46,6 +46,12 @@ resource "docker_container" "db" {
     "POSTGRES_PASSWORD=${var.db_password}",
   ]
 
+  ports {
+    internal = 5432
+    external = 5434
+    ip       = "127.0.0.1"
+  }
+
   volumes {
     volume_name    = docker_volume.db.name
     container_path = "/var/lib/postgresql/data"
@@ -69,6 +75,12 @@ resource "docker_container" "api" {
     "SPRING_DATASOURCE_PASSWORD=${var.db_password}",
     "APP_FRONTEND_URL=http://localhost:3001",
   ]
+
+  ports {
+    internal = 8081
+    external = 8083
+    ip       = "127.0.0.1"
+  }
 
   networks_advanced {
     name    = docker_network.app.name
