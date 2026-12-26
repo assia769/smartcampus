@@ -46,6 +46,7 @@ pipeline {
 
                     sh 'mkdir -p ../ansible/inventaire'
                     sh 'terraform output -raw inventaire > ../ansible/inventaire/hosts.ini'
+                    sh 'cp ../ansible/inventaire/hosts.ini /mnt/e/telechargement/smartCampus/infra/tp7-ansible/ansible/inventaire/hosts.ini || echo "Copie vers E: impossible"'
                 }
             }
         }
