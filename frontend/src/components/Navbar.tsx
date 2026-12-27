@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
-import { LifeBuoy, LogOut } from 'lucide-react'
+import { LifeBuoy, LogOut, User } from 'lucide-react'
 import logo from '../assets/logo.png'
 import { clearAuth, getAuth, roleLabels } from '../lib/auth'
 import NotificationBell from './NotificationBell'
@@ -79,6 +79,20 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-3">
+                    <NavLink
+            to="/profil"
+            aria-label="Mon profil"
+            className={({ isActive }) =>
+              `flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium transition ${
+                isActive
+                  ? 'border-gold text-bordeaux-600'
+                  : 'border-slate-200 bg-white text-slate-600 hover:border-gold hover:text-bordeaux-600'
+              }`
+            }
+          >
+            <User size={16} />
+            <span className="hidden xl:inline">Profil</span>
+          </NavLink>
           <button
             onClick={() => setSupport(true)}
             aria-label="Aide et support"
@@ -88,10 +102,10 @@ export default function Navbar() {
             <span className="hidden xl:inline">Aide et support</span>
           </button>
           <NotificationBell />
-          <div className="hidden text-right sm:block">
-            <p className="text-sm font-semibold text-slate-900">{auth.nom}</p>
+                    <NavLink to="/profil" className="hidden text-right sm:block" title="Mon profil">
+            <p className="text-sm font-semibold text-slate-900 hover:text-bordeaux-600">{auth.nom}</p>
             <p className="text-xs text-slate-500">{roleLabels[auth.role] ?? auth.role}</p>
-          </div>
+          </NavLink>
           <button
             onClick={logout}
             className="flex items-center gap-2 rounded-lg bg-bordeaux-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-bordeaux-700"
