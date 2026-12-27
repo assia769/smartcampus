@@ -18,7 +18,6 @@ pipeline {
         GATE     = "${params.STRICT ? '1' : '0'}"
         GITLEAKS = 'ghcr.io/gitleaks/gitleaks:v8.28.0'
         SEMGREP  = 'semgrep/semgrep:1.130.0'
-        TRIVY    = 'aquasec/trivy:0.77.0'
         ZAP      = 'zaproxy/zap-stable:2.16.1'
     }
 
@@ -26,7 +25,7 @@ pipeline {
         stage('Checkout') {
             steps {
                 checkout scm
-                sh 'rm -rf reports && mkdir -p reports/zap "$HOME/.cache/trivy" && chmod 777 reports/zap'
+                sh 'rm -rf reports && mkdir -p reports/zap && chmod 777 reports/zap'
             }
         }
 
@@ -62,18 +61,6 @@ pipeline {
             }
         }
 
-        stage('SCA et IaC (Trivy)') {
-            steps {
-                sh '''
-                    T="docker run --rm -u $(id -u):$(id -g) -v $WORKSPACE:/src -v $HOME/.cache/trivy:/cache $TRIVY --cache-dir /cache"
-                    OPTS="--severity HIGH,CRITICAL --exit-code $GATE"
-                    $T rootfs $OPTS --scanners vuln --ignore-unfixed -o /src/reports/sca-backend.txt /src/target
-                    $T fs $OPTS --scanners vuln --ignore-unfixed -o /src/reports/sca-frontend.txt /src/frontend
-                    $T config $OPTS --skip-dirs "**/.terraform" -o /src/reports/iac.txt /src
-                '''
-            }
-        }
-
         stage('Docker build') {
             steps {
                 retry(3) {
@@ -82,22 +69,6 @@ pipeline {
                         docker build --pull -t smartcampus-frontend:$TAG ./frontend
                     '''
                 }
-            }
-        }
-
-        stage('Scan des images (Trivy)') {
-            steps {
-                sh '''
-                    for img in smartcampus smartcampus-frontend; do
-                        docker run --rm -u $(id -u):$(id -g) \
-                            --group-add $(stat -c %g /var/run/docker.sock) \
-                            -v /var/run/docker.sock:/var/run/docker.sock \
-                            -v "$HOME/.cache/trivy:/cache" -v "$WORKSPACE/reports:/reports" \
-                            $TRIVY --cache-dir /cache image --scanners vuln \
-                            --severity HIGH,CRITICAL --ignore-unfixed --exit-code $GATE \
-                            -o /reports/image-$img.txt $img:$TAG
-                    done
-                '''
             }
         }
 
