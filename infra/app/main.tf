@@ -18,8 +18,13 @@ variable "tag" {
 }
 
 variable "db_password" {
-  type    = string
-  default = "motdepasse-fictif-tp"
+  type      = string
+  sensitive = true
+}
+
+variable "jwt_secret" {
+  type      = string
+  sensitive = true
 }
 
 resource "docker_network" "app" {
@@ -74,6 +79,7 @@ resource "docker_container" "api" {
     "SPRING_DATASOURCE_USERNAME=smartcampus",
     "SPRING_DATASOURCE_PASSWORD=${var.db_password}",
     "APP_FRONTEND_URL=http://localhost:3001",
+    "APP_JWT_SECRET=${var.jwt_secret}",
   ]
 
   ports {
