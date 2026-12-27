@@ -7,6 +7,7 @@ import { User, Lock, ArrowRight, Loader2, AlertCircle } from 'lucide-react'
 import bg from '../assets/bg.png'
 import logo from '../assets/logo.png'
 import Field from '../components/Field'
+import SupportModal from '../components/SupportModal'
 import Testimonials from '../components/Testimonials'
 import { API_URL, setAuth } from '../lib/auth'
 
@@ -22,10 +23,9 @@ const item: Variants = {
   show: { opacity: 1, y: 0, transition: { duration: 0.5 } },
 }
 
-const links = [
-  { label: 'Mot de passe oublié ?', href: '#/forgot-password' },
-  { label: 'Aide et support', href: '#/support' },
-]
+// Même style pour le lien « Mot de passe oublié ? » et le bouton « Aide et support »
+const linkCls =
+  'relative cursor-pointer font-medium text-slate-600 transition-colors duration-300 after:absolute after:-bottom-0.5 after:left-0 after:h-px after:w-0 after:bg-bordeaux-600 after:transition-all after:duration-300 hover:text-bordeaux-600 hover:after:w-full focus:outline-none focus-visible:text-bordeaux-600'
 
 export default function LoginPage() {
   const navigate = useNavigate()
@@ -33,6 +33,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [support, setSupport] = useState(false)
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -145,15 +146,12 @@ export default function LoginPage() {
             variants={item}
             className="mt-7 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm"
           >
-            {links.map((l) => (
-              <a
-                key={l.label}
-                href={l.href}
-                className="relative font-medium text-slate-600 transition-colors duration-300 after:absolute after:-bottom-0.5 after:left-0 after:h-px after:w-0 after:bg-bordeaux-600 after:transition-all after:duration-300 hover:text-bordeaux-600 hover:after:w-full"
-              >
-                {l.label}
-              </a>
-            ))}
+            <a href="#/forgot-password" className={linkCls}>
+              Mot de passe oublié ?
+            </a>
+            <button type="button" onClick={() => setSupport(true)} className={linkCls}>
+              Aide et support
+            </button>
           </motion.nav>
         </motion.div>
       </main>
@@ -164,6 +162,8 @@ export default function LoginPage() {
           © 2026 Smart Campus · ENSA Khouribga
         </p>
       </div>
+
+      {support && <SupportModal onClose={() => setSupport(false)} />}
     </div>
   )
 }
