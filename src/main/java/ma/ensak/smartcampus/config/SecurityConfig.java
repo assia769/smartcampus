@@ -40,6 +40,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(a -> a
     .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
     .requestMatchers("/api/auth/login", "/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
+    // Contact du technicien : visible aussi sur la page de connexion (avant authentification)
+    .requestMatchers(HttpMethod.GET, "/api/support").permitAll()
     .requestMatchers("/error").permitAll()
     // ADMIN uniquement
     .requestMatchers("/api/admin/**").hasRole("ADMIN")
