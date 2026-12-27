@@ -66,7 +66,7 @@ export default function Navbar() {
                 <NavLink
                   to={m.to}
                   className={({ isActive }) =>
-                    `text-sm font-medium transition-colors ${
+                                        `whitespace-nowrap text-sm font-medium transition-colors ${
                       isActive ? 'text-bordeaux-600' : 'text-slate-600 hover:text-bordeaux-600'
                     }`
                   }
@@ -91,7 +91,7 @@ export default function Navbar() {
             }
           >
             <User size={16} />
-            <span className="hidden xl:inline">Profil</span>
+            <span className="hidden 2xl:inline">Profil</span>
           </NavLink>
           <button
             onClick={() => setSupport(true)}
@@ -99,7 +99,7 @@ export default function Navbar() {
             className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 transition hover:border-gold hover:text-bordeaux-600"
           >
             <LifeBuoy size={16} />
-            <span className="hidden xl:inline">Aide et support</span>
+                        <span className="hidden 2xl:inline">Aide et support</span>
           </button>
           <NotificationBell />
                     <NavLink to="/profil" className="hidden text-right sm:block" title="Mon profil">

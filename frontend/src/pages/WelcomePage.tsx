@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertTriangle, ArrowRight, Bell, Building2, CalendarCheck, CalendarPlus, ClipboardList,
-  Clock, Hourglass, Package, ShieldCheck, Users, Wrench,
+  Clock, Hourglass, MessageSquare, Package, ShieldCheck, Star, Users, Wrench,
 } from 'lucide-react'
 import Navbar from '../components/Navbar'
 import { getAuth, roleLabels } from '../lib/auth'
@@ -11,6 +11,8 @@ import { reservationsApi, fmt, fmtHeure, type Reservation } from '../lib/reserva
 import { notificationsApi, type Notif } from '../lib/notifications'
 import { chargerStock, SEUIL_STOCK_FAIBLE, type ArticleStock } from '../lib/accueil'
 import EchecsNotifications from '../components/EchecsNotifications'
+import { incidentsApi, TYPES_INCIDENT, type Incident } from '../lib/incidents'
+import { feedbackApi, type FeedbackListe } from '../lib/feedback'
 
 const SOUS_TITRES: Record<string, string> = {
   ADMIN: 'Pilotez les salles, les demandes d’amphithéâtre et les réservations du campus.',
@@ -272,12 +274,19 @@ function SuperviseurAccueil() {
 function AdminAccueil() {
   const [toutes, setToutes] = useState<Reservation[] | null>(null)
   const [attente, setAttente] = useState<Reservation[] | null>(null)
-  const [stock, setStock] = useState<ArticleStock[] | null>(null)
+    const [stock, setStock] = useState<ArticleStock[] | null>(null)
+  const [incidents, setIncidents] = useState<Incident[] | null>(null)
+  const [feedbacks, setFeedbacks] = useState<FeedbackListe | null>(null)
 
   useEffect(() => {
     reservationsApi.toutes().then(setToutes).catch(() => setToutes([]))
     reservationsApi.enAttente().then(setAttente).catch(() => setAttente([]))
     chargerStock().then(setStock).catch(() => setStock([]))
+    incidentsApi
+      .lister({ salleId: '', type: '', statut: 'OUVERT', du: '', au: '' })
+      .then(setIncidents)
+      .catch(() => setIncidents([]))
+    feedbackApi.liste().then(setFeedbacks).catch(() => setFeedbacks(null))
   }, [])
 
   const chargement = toutes === null || attente === null
@@ -291,7 +300,7 @@ function AdminAccueil() {
 
   return (
     <>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <StatCard icone={<ShieldCheck size={22} />} label="Demandes d'amphi en attente" valeur={chargement ? '…' : (attente ?? []).length}
           accent="bg-amber-100 text-amber-700" to="/demandes" />
         <StatCard icone={<CalendarCheck size={22} />} label="Réservations aujourd'hui" valeur={chargement ? '…' : duJour.length} to="/admin/reservations" />
@@ -299,6 +308,8 @@ function AdminAccueil() {
           accent="bg-emerald-100 text-emerald-700" to="/admin/reservations" />
         <StatCard icone={<AlertTriangle size={22} />} label="Articles en stock faible" valeur={stock === null ? '…' : faibles}
           accent="bg-red-100 text-red-700" to="/stock" />
+                <StatCard icone={<Wrench size={22} />} label="Incidents ouverts" valeur={incidents === null ? '…' : incidents.length}
+          accent="bg-red-100 text-red-700" to="/admin/incidents" />
       </div>
       <EchecsNotifications />
       <div className="grid gap-6 lg:grid-cols-3">
@@ -339,6 +350,57 @@ function AdminAccueil() {
                   </li>
                 ))}
               </ul>
+            )}
+          </Carte>
+
+                    <Carte titre="Incidents ouverts" icone={<Wrench size={18} />}
+            action={{ to: '/admin/incidents', label: 'Tous les incidents' }}>
+            {(incidents ?? []).length === 0 ? (
+              <Vide texte={incidents === null ? 'Chargement…' : 'Aucun incident ouvert.'} />
+            ) : (
+              <ul className="divide-y divide-slate-100">
+                {(incidents ?? []).slice(0, 4).map((i) => (
+                  <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-800">
+                        {i.salleNom} · {TYPES_INCIDENT[i.type] ?? i.type}
+                      </p>
+                      <p className="text-xs text-slate-500">{i.declarantNom} · {fmt(i.dateCreation)}</p>
+                    </div>
+                    <Link to="/admin/incidents"
+                      className="rounded-lg bg-bordeaux-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-bordeaux-700">
+                      Traiter
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Carte>
+
+          <Carte titre="Derniers feedbacks" icone={<MessageSquare size={18} />}
+            action={{ to: '/admin/feedbacks', label: 'Tous les feedbacks' }}>
+            {!feedbacks || feedbacks.items.length === 0 ? (
+              <Vide texte={feedbacks === null ? 'Chargement…' : 'Aucun feedback pour le moment.'} />
+            ) : (
+              <>
+                <p className="mb-3 text-sm text-slate-600">
+                  Moyenne : <span className="font-bold text-bordeaux-900">{feedbacks.moyenne.toFixed(1)} / 5</span> sur {feedbacks.total} avis
+                </p>
+                <ul className="divide-y divide-slate-100">
+                  {feedbacks.items.slice(0, 3).map((f) => (
+                    <li key={f.id} className="py-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <p className="text-sm font-semibold text-slate-800">{f.auteurNom}</p>
+                        <span className="flex items-center gap-1 text-sm font-semibold text-bordeaux-900">
+                          {f.note} <Star size={14} className="fill-gold text-gold" />
+                        </span>
+                      </div>
+                      <p className="text-xs text-slate-600">{f.commentaire ?? '—'}</p>
+                      <p className="mt-0.5 text-[11px] text-slate-400">{fmt(f.dateCreation)}</p>
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
           </Carte>
         </div>
