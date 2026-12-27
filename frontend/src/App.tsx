@@ -18,6 +18,7 @@ import ResetPasswordPage from './pages/ResetPasswordPage'
 import AdminReservationsPage from './pages/AdminReservationsPage'
 import FeedbackPage from './pages/FeedbackPage'
 import AdminFeedbacksPage from './pages/AdminFeedbacksPage'
+import ProfilPage from './pages/ProfilPage'
 
 function Protected({ children, roles }: { children: ReactNode; roles?: string[] }) {
   const auth = getAuth()
@@ -68,6 +69,7 @@ export default function App() {
         <Route path="/admin/feedbacks" element={
           <Protected roles={['ADMIN']}><AdminFeedbacksPage /></Protected>
         } />
+        <Route path="/profil" element={<Protected><ProfilPage /></Protected>} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
